@@ -1,5 +1,12 @@
 import { describe, expect, test } from 'vitest';
-import { finishedMatches, type MatchRecord, matchView, overNumber, summariseOvers } from './match';
+import {
+  finishedMatches,
+  isStale,
+  type MatchRecord,
+  matchView,
+  overNumber,
+  summariseOvers,
+} from './match';
 import { type InningsEvent, parseOvers } from './scoring';
 import { standings } from './standings';
 
@@ -130,6 +137,13 @@ describe('a match from start to finish', () => {
     expect(matchView(updated, now).secondsSinceUpdate).toBe(12);
     expect(matchView(record(), now).secondsSinceUpdate).toBeNull();
   });
+});
+
+test('only a live score goes stale', () => {
+  expect(isStale({ status: 'live' }, 299)).toBe(false);
+  expect(isStale({ status: 'live' }, 301)).toBe(true);
+  expect(isStale({ status: 'live' }, null)).toBe(false);
+  expect(isStale({ status: 'innings-break' }, 900)).toBe(false);
 });
 
 test('only confirmed results reach the table', () => {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { MatchResponse } from '../shared/api';
-import { type InningsView, type MatchView, overNumber } from '../shared/match';
+import { type InningsView, isStale, type MatchView, overNumber } from '../shared/match';
 import { BALLS_PER_OVER, formatOvers, isLegal } from '../shared/scoring';
 import {
   ageText,
@@ -16,9 +16,6 @@ import { Footer, MessagePage, SampleNotice, SiteBar } from './Page';
 import { parseStream } from './streams';
 import { teamStyle } from './teams';
 import { useApi, useSecondsSince } from './useApi';
-
-/** With no change for this long, a live score is probably out of date. */
-const STALE_AFTER_SECONDS = 5 * 60;
 
 export function MatchPage({ id }: { id: string }) {
   const { data, receivedAt, failed, notFound } = useApi<MatchResponse>(`/api/matches/${id}`, 15);
@@ -65,8 +62,7 @@ export function MatchPage({ id }: { id: string }) {
 function MatchHeader({ match, age }: { match: MatchView; age: number | null }) {
   const [first, second] = match.innings;
   const current = second ?? first;
-  const live = match.status === 'live';
-  const stale = live && age !== null && age > STALE_AFTER_SECONDS;
+  const stale = isStale(match, age);
   const situation = situationText(match);
 
   if (!current) {

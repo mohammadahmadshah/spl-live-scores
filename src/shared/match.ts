@@ -198,6 +198,12 @@ export function matchView(record: MatchRecord, now: Date = new Date()): MatchVie
   };
 }
 
+/** With no change for this long, a live score is probably out of date. */
+const STALE_AFTER_SECONDS = 5 * 60;
+
+export const isStale = ({ status }: Pick<MatchView, 'status'>, ageSeconds: number | null) =>
+  status === 'live' && ageSeconds !== null && ageSeconds > STALE_AFTER_SECONDS;
+
 /** The confirmed matches, in the form the points table needs. */
 export function finishedMatches(views: readonly MatchView[]): FinishedMatch[] {
   return views.flatMap((view): FinishedMatch[] => {

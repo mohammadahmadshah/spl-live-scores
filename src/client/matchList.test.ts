@@ -1,0 +1,44 @@
+import { expect, test } from 'vitest';
+import { type MatchRecord, matchView } from '../shared/match';
+import { filterQuery, readFilters, sortMatches } from './matchList';
+
+const match = (id: string, more: Partial<MatchRecord> = {}) =>
+  matchView({
+    id,
+    group: 'A',
+    teams: ['Reds', 'Blues'],
+    overs: 20,
+    innings: [],
+    streams: {},
+    ...more,
+  });
+const ids = (matches: { id: string }[]) => matches.map(({ id }) => id);
+const all = { group: '', team: '' };
+
+const matches = [
+  match('1', { noResult: true }),
+  match('2', { innings: [{ team: 'Reds', events: [{ type: 'ball', runs: 1 }] }] }),
+  match('3'),
+  match('4', { group: 'B', teams: ['Golds', 'Greens'], startsAt: '2027-01-02T18:00:00Z' }),
+  match('5', { startsAt: '2027-01-01T18:00:00Z' }),
+  match('6', { noResult: true }),
+];
+
+test('live, upcoming by time, and the newest results first', () => {
+  const { live, upcoming, finished } = sortMatches(matches, all);
+  expect(ids(live)).toEqual(['2']);
+  expect(ids(upcoming)).toEqual(['5', '4', '3']);
+  expect(ids(finished)).toEqual(['6', '1']);
+});
+
+test('filters by group and team', () => {
+  expect(ids(sortMatches(matches, { ...all, group: 'B' }).upcoming)).toEqual(['4']);
+  expect(ids(sortMatches(matches, { ...all, team: 'Greens' }).upcoming)).toEqual(['4']);
+  expect(ids(sortMatches(matches, { group: 'A', team: 'Greens' }).upcoming)).toEqual([]);
+});
+
+test('filters survive in the link', () => {
+  const filters = { group: 'C', team: 'West Indies' };
+  expect(readFilters(filterQuery(filters))).toEqual(filters);
+  expect(filterQuery(all)).toBe('');
+});
