@@ -1,3 +1,4 @@
-import { app } from './app';
+import { createApp } from './app';
+import { sampleStore } from './sample';
 
-export default app;
+export default createApp(sampleStore);

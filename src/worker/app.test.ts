@@ -1,14 +1,50 @@
 import { expect, test } from 'vitest';
-import { app } from './app';
+import type { MatchesResponse, MatchResponse, TablesResponse } from '../shared/api';
+import { createApp } from './app';
+import { sampleStore } from './sample';
+
+const app = createApp(sampleStore);
+const get = async <T>(path: string) => {
+  const response = await app.request(path);
+  return { status: response.status, body: (await response.json()) as T };
+};
 
 test('health check answers', async () => {
-  const response = await app.request('/api/health');
-  expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({ ok: true });
+  expect(await get('/api/health')).toEqual({ status: 200, body: { ok: true } });
 });
 
-test('unknown API paths return JSON, not the web page', async () => {
-  const response = await app.request('/api/nope');
-  expect(response.status).toBe(404);
-  expect(await response.json()).toEqual({ error: 'Not found' });
+test('unknown paths and matches return JSON, not the web page', async () => {
+  expect(await get('/api/nope')).toEqual({ status: 404, body: { error: 'Not found' } });
+  expect((await get('/api/matches/999')).status).toBe(404);
+});
+
+test('lists all 24 group matches and says they are samples', async () => {
+  const { body } = await get<MatchesResponse>('/api/matches');
+  expect(body.sample).toBe(true);
+  expect(body.matches).toHaveLength(24);
+  const statuses = new Set(body.matches.map((match) => match.status));
+  expect(statuses).toEqual(new Set(['live', 'innings-break', 'finished', 'upcoming']));
+});
+
+test('one match, with the score worked out from its events', async () => {
+  const { body: list } = await get<MatchesResponse>('/api/matches');
+  const id = list.matches.find((match) => match.teams.includes('USA') && match.chase)?.id;
+  const { body } = await get<MatchResponse>(`/api/matches/${id}`);
+  const [first, second] = body.match.innings;
+  expect(first).toMatchObject({
+    team: 'West Indies',
+    runs: 164,
+    wickets: 6,
+    end: 'overs-complete',
+  });
+  expect(second).toMatchObject({ team: 'USA', runs: 118, wickets: 4, balls: 82 });
+  expect(second?.overs).toHaveLength(13);
+  expect(body.match.chase).toMatchObject({ runs: 47, balls: 38 });
+});
+
+test('a table for each group', async () => {
+  const { body } = await get<TablesResponse>('/api/tables');
+  expect(body.tables.map((table) => table.group)).toEqual(['A', 'B', 'C', 'D']);
+  for (const { standings } of body.tables) expect(standings).toHaveLength(4);
+  expect(body.tables[2]?.standings[0]).toMatchObject({ team: 'Afghanistan', points: 2 });
 });
