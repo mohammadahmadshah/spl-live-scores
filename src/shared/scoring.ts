@@ -46,7 +46,11 @@ export type SetEvent = {
 };
 
 /** The innings is over, though the last ball was not seen. */
-export type EndEvent = { type: 'end' };
+export type EndEvent = {
+  type: 'end';
+  /** Nobody said so: play had simply moved on when the score was next seen. */
+  assumed?: true;
+};
 
 export type BattingEntry = {
   name: string;
@@ -84,7 +88,8 @@ export type InningsState = {
   extras: number;
   /** Deliveries in the current over, or the last one if it has just ended. Empty when not known. */
   thisOver: BallEvent[];
-  end: 'all-out' | 'overs-complete' | 'target-reached' | null;
+  /** `not-seen`: it is over, but the last score seen is not the final one. */
+  end: 'all-out' | 'overs-complete' | 'target-reached' | 'not-seen' | null;
 };
 
 export class ScoringError extends Error {}
@@ -157,9 +162,9 @@ export function applyEvent(
     if (state.end) return state;
     // A side only stops short of its overs by being bowled out. The last ball is often not shown.
     const allBalls = rules.overs * BALLS_PER_OVER;
-    return state.balls >= allBalls - 1
-      ? { ...state, balls: allBalls, end: 'overs-complete' }
-      : { ...state, wickets: MAX_WICKETS, end: 'all-out' };
+    if (state.balls >= allBalls - 1) return { ...state, balls: allBalls, end: 'overs-complete' };
+    if (event.assumed && state.wickets < MAX_WICKETS - 1) return { ...state, end: 'not-seen' };
+    return { ...state, wickets: MAX_WICKETS, end: 'all-out' };
   }
 
   if (state.end) throw new ScoringError('This innings has ended.');

@@ -11,6 +11,9 @@ export type Sender =
 
 /** Somebody else is scoring, or the match is closed. */
 export class Conflict extends Error {}
+/** Quicker than anyone gets through a ball. */
+const SECONDS_PER_BALL = 10;
+
 /** A reading that cannot be right. */
 export class Implausible extends Error {}
 
@@ -101,15 +104,31 @@ function decide(update: ScoreUpdate, sender: Sender, { view, controller }: Curre
   if (sender.role === 'reader') {
     if (innings === 1 && second) throw new Implausible('The first innings has ended.');
     // The bar never shows how the first innings ended. The second one starting says that it did.
+    // Past its first overs, the other team has to be named, the score has to have gone back, and
+    // there has to have been time to bowl it.
     if (innings === 2 && first && !first.end) {
-      if (event.type !== 'set' || event.balls > 12) {
+      const since = view.secondsSinceUpdate ?? 0;
+      const possible =
+        event.type === 'set' &&
+        (event.balls <= 12 ||
+          (update.team !== undefined &&
+            event.balls < first.balls &&
+            event.runs < first.runs &&
+            since >= event.balls * SECONDS_PER_BALL));
+      if (!possible) {
         throw new Implausible('The second innings cannot have started yet.');
       }
       const side = sideOf(view, first.team);
-      changes.push({ type: 'event', innings: 1, team: side, event: { type: 'end' } });
+      changes.push({
+        type: 'event',
+        innings: 1,
+        team: side,
+        event: { type: 'end', assumed: true },
+      });
     }
     checkReading(event, now);
     if (event.type === 'set' && now && sameScore(now, event)) return [];
+    if (event.type === 'end') event.assumed = true;
   }
   changes.push({ type: 'event', innings, team, event });
   return changes;

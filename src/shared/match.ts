@@ -263,14 +263,16 @@ export function matchView(record: MatchRecord, now: Date = new Date()): MatchVie
       : { batting: other, bowling: own };
   };
   const a = first && inningsView(first, { overs: record.overs }, squadsFor(first.team));
-  const target = a?.end ? a.runs + 1 : null;
-  if (second && target === null)
+  if (second && !a?.end)
     throw new MatchError('The first innings has not ended. It needs all its overs or 10 wickets.');
+  // Without every final score there is no target and no result.
+  const target = a?.end && a.end !== 'not-seen' ? a.runs + 1 : null;
   const chaseRules = { overs: record.overs, target: target ?? undefined };
   const b = second && inningsView(second, chaseRules, squadsFor(second.team));
 
   let result: MatchView['result'] = null;
-  if (a && b?.end && !record.noResult) {
+  const undecided = a?.end === 'not-seen' || b?.end === 'not-seen';
+  if (a && b?.end && !undecided && !record.noResult) {
     const superOver: Side | undefined = record.superOverWinner
       ? record.superOverWinner === a.team
         ? 'first'
@@ -281,7 +283,7 @@ export function matchView(record: MatchRecord, now: Date = new Date()): MatchVie
   }
 
   let status: MatchStatus = 'live';
-  if (record.noResult || result) status = 'finished';
+  if (record.noResult || result || (b?.end && undecided)) status = 'finished';
   else if (!a) status = 'upcoming';
   else if (b?.end) status = 'super-over';
   else if (a.end && !second?.events.length) status = 'innings-break';

@@ -84,7 +84,7 @@ export function MatchAdmin({ id, teams }: { id: string; teams: TeamView[] }) {
           </div>
         )}
         <div className="buttons">
-          {match.status === 'finished' && (
+          {(match.result || match.noResult) && (
             <button
               type="button"
               className={match.confirmed ? 'button plain' : 'button'}

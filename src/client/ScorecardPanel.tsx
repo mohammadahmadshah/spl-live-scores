@@ -1,10 +1,17 @@
 import type { InningsView } from '../shared/match';
-import { formatOvers, runRate } from '../shared/scoring';
+import { type BattingEntry, formatOvers, runRate } from '../shared/scoring';
 import { scoreText } from '../shared/text';
 import { teamStyle } from './teams';
 
 const strikeRate = (runs: number, balls: number) =>
   balls === 0 ? '-' : ((runs / balls) * 100).toFixed(1);
+
+/** Nothing for a batter whose wicket may have been missed. */
+function battingText({ out, howOut }: BattingEntry, { card, end }: InningsView) {
+  if (out) return howOut ?? 'out';
+  if (!end) return 'batting';
+  return card?.complete ? 'not out' : null;
+}
 
 /** Batting and bowling for one innings. Not shown when no player is known. */
 export function ScorecardPanel({ innings, bowlers }: { innings: InningsView; bowlers: string }) {
@@ -40,9 +47,7 @@ export function ScorecardPanel({ innings, bowlers }: { innings: InningsView; bow
               <tr key={batter.name}>
                 <th scope="row">
                   {batter.name}
-                  <span className="quiet">
-                    {batter.out ? (batter.howOut ?? 'out') : innings.end ? 'not out' : 'batting'}
-                  </span>
+                  <span className="quiet">{battingText(batter, innings)}</span>
                 </th>
                 <td className="main-figure">{batter.runs}</td>
                 <td>{batter.balls}</td>

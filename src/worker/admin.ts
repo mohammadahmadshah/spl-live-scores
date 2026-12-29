@@ -65,7 +65,7 @@ function checkOutcome(action: AdminAction) {
     ) {
       throw new Implausible('Only level scores go to a super over.');
     }
-    if (action.type === 'confirm' && action.value && view.status !== 'finished') {
+    if (action.type === 'confirm' && action.value && !view.result && !view.noResult) {
       throw new Implausible('The match has no result to confirm yet.');
     }
   };

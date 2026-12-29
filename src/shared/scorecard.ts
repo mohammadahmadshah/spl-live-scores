@@ -3,6 +3,7 @@ import {
   applyEvent,
   BALLS_PER_OVER,
   type BallEvent,
+  type BatterFigures,
   type BattingEntry,
   type BowlingEntry,
   ballRuns,
@@ -33,6 +34,11 @@ const newBatter = (name: string): BattingEntry => ({
   out: false,
 });
 
+const forgetBoundaries = (entry: BattingEntry) => {
+  entry.fours = null;
+  entry.sixes = null;
+};
+
 const add = (value: number | null, more: number) => (value === null ? null : value + more);
 
 /** Works out the batting and bowling cards from whatever the events say about the players. */
@@ -40,7 +46,8 @@ export function scorecard(events: readonly InningsEvent[], rules: InningsRules):
   let state = emptyInnings();
   let batting = new Map<string, BattingEntry>();
   let bowling = new Map<string, BowlingEntry>();
-  let atCrease: string[] = [];
+  /** The last time both batters could be read, and the score then. */
+  let crease = null as { keys: string[]; at: InningsState } | null;
   let lastBowler: { key: string; at: InningsState } | null = null;
   let unnamed = false;
   let typedIn: boolean | null = null;
@@ -81,14 +88,10 @@ export function scorecard(events: readonly InningsEvent[], rules: InningsRules):
     if (out) Object.assign(batter(out), { out: true, howOut: event.howOut });
   }
 
-  function onReading(event: SetEvent, before: InningsState) {
+  function onReading(event: SetEvent) {
     if (event.batters) {
-      const keys = event.batters.map(({ name }) => playerKey(name));
-      for (const key of atCrease) {
-        const gone = batting.get(key);
-        if (gone && !keys.includes(key) && event.wickets > before.wickets) gone.out = true;
-      }
-      atCrease = keys;
+      if (crease) someoneOut(crease, event, event.batters);
+      crease = { keys: event.batters.map(({ name }) => playerKey(name)), at: state };
       for (const { name, runs, balls } of event.batters) {
         const entry = batter(name);
         const scored = runs - entry.runs;
@@ -96,8 +99,7 @@ export function scorecard(events: readonly InningsEvent[], rules: InningsRules):
         // A boundary is only certain when a single ball separates two readings.
         const oneBall = faced >= 0 && faced <= 1;
         if (scored < 0 || faced < 0 || (!oneBall && scored >= 4)) {
-          entry.fours = null;
-          entry.sixes = null;
+          forgetBoundaries(entry);
         } else if (oneBall && scored === 4) entry.fours = add(entry.fours, 1);
         else if (oneBall && scored === 6) entry.sixes = add(entry.sixes, 1);
         Object.assign(entry, { runs, balls, out: false });
@@ -110,6 +112,33 @@ export function scorecard(events: readonly InningsEvent[], rules: InningsRules):
       name: bowler(event.bowler.name).name,
     });
     lastBowler = { key, at: state };
+  }
+
+  /**
+   * A batter who is gone after a wicket is out. The bar shows the next batter before it counts the
+   * ball that got the last one out, so that ball is added here.
+   */
+  function someoneOut(
+    { keys, at }: { keys: string[]; at: InningsState },
+    now: SetEvent,
+    batters: BatterFigures[],
+  ) {
+    const left = keys.filter((key) => !batters.some(({ name }) => playerKey(name) === key));
+    const [only] = left;
+    const gone = only && batting.get(only);
+    if (!gone || now.wickets <= at.wickets) return;
+    const entries = left.flatMap((key) => batting.get(key) ?? []);
+    for (const entry of entries) entry.out = true;
+    // What the others did since then is known, so the rest was his.
+    const rest = { runs: now.runs - at.runs, balls: now.balls - at.balls };
+    for (const { name, runs, balls } of batters) {
+      const before = batting.get(playerKey(name));
+      rest.runs -= runs - (before?.runs ?? 0);
+      rest.balls -= balls - (before?.balls ?? 0);
+    }
+    const sure = left.length === 1 && now.wickets === at.wickets + 1;
+    if (sure && rest.balls > 0 && (rest.balls === 1 || rest.runs === 0)) gone.balls += rest.balls;
+    else if (!sure || rest.balls !== 0) entries.forEach(forgetBoundaries);
   }
 
   /** The bar moves on before showing the last ball, so the bowler's figures stop one ball short. */
@@ -127,14 +156,29 @@ export function scorecard(events: readonly InningsEvent[], rules: InningsRules):
     const before = state;
     state = applyEvent(state, event, rules);
     if (event.type === 'card') {
+      crease = null;
       batting = new Map(event.batting.map((entry) => [playerKey(entry.name), { ...entry }]));
       bowling = new Map(event.bowling.map((entry) => [playerKey(entry.name), { ...entry }]));
       typedIn = event.complete;
       continue;
     }
     if (event.type !== 'end') typedIn = null;
-    if (event.type === 'ball') onBall(event);
-    if (event.type === 'set') onReading(event, before);
+    if (event.type === 'ball') {
+      onBall(event);
+      // A ball with its batter named keeps the card up to date.
+      if (crease?.at === before && event.batter) crease = { keys: crease.keys, at: state };
+    }
+    if (event.type === 'set') onReading(event);
+  }
+
+  // What the last batters did after they were last seen is not known.
+  const movedOn = (at: InningsState) =>
+    state.end === 'not-seen' || at.balls !== state.balls || at.runs !== state.runs;
+  if (crease && movedOn(crease.at)) {
+    for (const key of crease.keys) {
+      const entry = batting.get(key);
+      if (entry && !entry.out) forgetBoundaries(entry);
+    }
   }
 
   const cards = { batting: [...batting.values()], bowling: [...bowling.values()] };
@@ -143,6 +187,7 @@ export function scorecard(events: readonly InningsEvent[], rules: InningsRules):
   const complete =
     typedIn ??
     (state.end !== null &&
+      state.end !== 'not-seen' &&
       !unnamed &&
       // A batter who never faced a ball may not have been named.
       cards.batting.length <= Math.min(state.wickets + 2, 11) &&
