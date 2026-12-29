@@ -8,6 +8,7 @@ import {
   overNumber,
 } from '../shared/match';
 import { BALLS_PER_OVER, formatOvers } from '../shared/scoring';
+import { parseStream } from '../shared/streams';
 import {
   ageText,
   ballText,
@@ -19,7 +20,6 @@ import {
 } from '../shared/text';
 import { OverChart } from './OverChart';
 import { Footer, MessagePage, SampleNotice, SiteBar } from './Page';
-import { parseStream } from './streams';
 import { teamStyle } from './teams';
 import { ageOf, useApi, useSecondsSince } from './useApi';
 

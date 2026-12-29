@@ -1,6 +1,15 @@
 /** Checks everything that comes in from outside. Nothing is saved without passing through here. */
+
+import { playerKey } from '../shared/players';
 import type { BallEvent, BattingEntry, BowlingEntry, Extra, InningsEvent } from '../shared/scoring';
-import type { ScoreUpdate } from '../shared/updates';
+import { parseStream } from '../shared/streams';
+import type {
+  AdminAction,
+  FixtureInput,
+  ScoreUpdate,
+  TeamInput,
+  TotalInput,
+} from '../shared/updates';
 
 export class InputError extends Error {}
 
@@ -140,4 +149,67 @@ export function scoreUpdate(value: unknown): ScoreUpdate {
     event: event.type === 'undo' ? { type: 'undo' } : inningsEvent(event),
     takeOver: optional(fields.takeOver, (entry) => flag(entry, 'Take over')),
   };
+}
+
+export function teamInput(value: unknown): TeamInput {
+  const fields = object(value, 'Team');
+  const squad = list(fields.squad, 'Squad', 30, (item) => text(item, 'Player'));
+  const keys = squad.map(playerKey);
+  const twice = squad.find((_, i) => keys.indexOf(keys[i] ?? '') !== i);
+  if (twice) fail(`${twice} looks like another player in this squad.`);
+  return { name: text(fields.name, 'Team name'), group: text(fields.group, 'Group', 10), squad };
+}
+
+const link = (value: unknown): string | null => {
+  if (value === undefined || value === null || value === '') return null;
+  const url = text(value, 'Stream link', 300);
+  return parseStream(url) ? url : fail('Stream links must be https links to YouTube or Twitch.');
+};
+
+export function fixtureInput(value: unknown): FixtureInput {
+  const fields = object(value, 'Fixture');
+  const teamA = whole(fields.teamA, 'First team', 1e9, 1);
+  const teamB = whole(fields.teamB, 'Second team', 1e9, 1);
+  if (teamA === teamB) fail('Choose two different teams.');
+  const startsAt = optional(fields.startsAt, (entry) => text(entry, 'Start time')) ?? null;
+  if (startsAt && Number.isNaN(Date.parse(startsAt))) fail('The start time could not be read.');
+  return {
+    group: text(fields.group, 'Group', 10),
+    teamA,
+    teamB,
+    overs: whole(fields.overs, 'Overs', 50, 1),
+    startsAt: startsAt && new Date(startsAt).toISOString(),
+    streamA: link(fields.streamA),
+    streamB: link(fields.streamB),
+  };
+}
+
+const total = (value: unknown): TotalInput => {
+  const fields = object(value, 'Innings');
+  return {
+    team: text(fields.team, 'Team'),
+    runs: whole(fields.runs, 'Runs', 720),
+    wickets: whole(fields.wickets, 'Wickets', 10),
+    balls: whole(fields.balls, 'Balls', 300),
+  };
+};
+
+export function adminAction(value: unknown): AdminAction {
+  const fields = object(value, 'Action');
+  const type = oneOf(fields.type, 'Action', [
+    'result',
+    'super-over',
+    'no-result',
+    'confirm',
+    'release',
+  ] as const);
+  if (type === 'release') return { type };
+  if (type === 'super-over') {
+    return { type, winner: optional(fields.winner, (entry) => text(entry, 'Winner')) ?? null };
+  }
+  if (type === 'result') {
+    const [first, second] = list(fields.innings, 'Innings', 2, total);
+    return first && second ? { type, innings: [first, second] } : fail('Enter both innings.');
+  }
+  return { type, value: flag(fields.value, 'Value') };
 }

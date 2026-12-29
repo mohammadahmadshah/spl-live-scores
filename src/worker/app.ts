@@ -5,42 +5,31 @@ import { finishedMatches, MatchError } from '../shared/match';
 import { ScoringError } from '../shared/scoring';
 import { standings } from '../shared/standings';
 import { shareText } from '../shared/text';
-import type { SourceView } from '../shared/updates';
-import { senderOf, sourceOf } from './access';
+import type { ScoringResponse, SourceView } from '../shared/updates';
+import { hash, newToken, senderOf, sourceOf } from './access';
+import { adminOf, adminRoutes } from './admin';
 import type { Database } from './db';
-import { Conflict, enterScore, Implausible } from './entry';
-import { InputError, scoreUpdate } from './input';
-import { joinRoom, publish, type Rooms } from './live';
+import { Conflict, enterScore, Implausible, type Sender } from './entry';
+import { InputError, object, scoreUpdate, text } from './input';
+import { joinRoom, publish } from './live';
 import { withPreview } from './preview';
-import { createStore, NotFound } from './store';
+import { matchId, readJson, roomsOf, visitor } from './request';
+import { ADMIN, createStore, NotFound, type Store } from './store';
 
 export type Bindings = {
   ASSETS: { fetch(url: URL): Promise<Response> };
   DB: Database;
+  ADMIN_PASSWORD?: string;
+  ATTEMPTS: { limit(options: { key: string }): Promise<{ success: boolean }> };
 };
 
-const matchId = (text: string) => (/^\d{1,9}$/.test(text) ? Number(text) : -1);
+export type AppEnv = { Bindings: Bindings };
 
-type AppContext = Context<{ Bindings: Bindings }>;
-
-/** Cloudflare hands the app its own rooms here. */
-const roomsOf = (c: AppContext) =>
-  (c.executionCtx as unknown as { exports: { Room: Rooms } }).exports.Room;
-
-const MOST_BYTES = 20_000;
-
-async function readJson(request: Request): Promise<unknown> {
-  const body = await request.text();
-  if (body.length > MOST_BYTES) throw new InputError('That is too much at once.');
-  try {
-    return JSON.parse(body);
-  } catch {
-    throw new InputError('That could not be read.');
-  }
-}
+/** More than this many people waiting means someone is flooding the list. */
+const MOST_WAITING = 50;
 
 export function createApp() {
-  const app = new Hono<{ Bindings: Bindings }>();
+  const app = new Hono<AppEnv>();
 
   app.get('/api/health', (c) => c.json({ ok: true }));
 
@@ -83,15 +72,63 @@ export function createApp() {
     return source ? c.json(source satisfies SourceView) : c.json({ error: 'Unknown link' }, 401);
   });
 
+  /** The admin, or an active scorer or reader. */
+  async function senderFor(c: Context<AppEnv>, store: Store): Promise<Sender | null> {
+    const source = await sourceOf(store, c.req.header('Authorization'));
+    if (source) return source.status === 'active' ? senderOf(source) : null;
+    return adminOf(c);
+  }
+
+  /** What the scoring page shows. */
+  app.get('/api/scoring/:id', async (c) => {
+    const store = createStore(c.env.DB);
+    const sender = await senderFor(c, store);
+    if (!sender) return c.json({ error: 'You cannot score this match' }, 401);
+    const id = matchId(c.req.param('id'));
+    const [sample, match, scoredBy, teams] = await Promise.all([
+      store.isSample(),
+      store.match(id),
+      store.scoredBy(id),
+      store.teams(),
+    ]);
+    if (!match) return c.json({ error: 'Match not found' }, 404);
+    const squad = (name: string) => teams.find((team) => team.name === name)?.squad ?? [];
+    return c.json({
+      sample,
+      match,
+      scoredBy: scoredBy && {
+        name: scoredBy.name,
+        you: scoredBy.id === (sender.sourceId ?? ADMIN),
+      },
+      squads: [squad(match.teams[0]), squad(match.teams[1])],
+    } satisfies ScoringResponse);
+  });
+
   app.post('/api/matches/:id/scores', async (c) => {
     const store = createStore(c.env.DB);
-    const source = await sourceOf(store, c.req.header('Authorization'));
-    if (source?.status !== 'active') return c.json({ error: 'You cannot score this match' }, 401);
+    const sender = await senderFor(c, store);
+    if (!sender) return c.json({ error: 'You cannot score this match' }, 401);
     const update = scoreUpdate(await readJson(c.req.raw));
-    const match = await enterScore(store, matchId(c.req.param('id')), update, senderOf(source));
+    const match = await enterScore(store, matchId(c.req.param('id')), update, sender);
     c.executionCtx.waitUntil(publish(roomsOf(c), match));
     return c.json({ sample: await store.isSample(), match } satisfies MatchResponse);
   });
+
+  /** Anyone may ask to score. Their link works once the admin says yes. */
+  app.post('/api/scorers', async (c) => {
+    const { success } = await c.env.ATTEMPTS.limit({ key: `scorer ${visitor(c)}` });
+    if (!success) return c.json({ error: 'Too many tries. Wait a minute.' }, 429);
+    const store = createStore(c.env.DB);
+    const name = text(object(await readJson(c.req.raw), 'Request').name, 'Name');
+    if ((await store.waitingScorers()) >= MOST_WAITING) {
+      return c.json({ error: 'Too many people are waiting. Try again later.' }, 429);
+    }
+    const token = newToken();
+    const source = await store.addSource('scorer', name, await hash(token), 'requested');
+    return c.json({ source, token });
+  });
+
+  app.route('/api/admin', adminRoutes());
 
   /** New scores as they happen, for one match or for all of them. */
   app.get('/api/live', async (c) => {

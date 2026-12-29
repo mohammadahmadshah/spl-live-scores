@@ -3,7 +3,7 @@ import type { Change, TeamSide } from '../shared/history';
 import type { InningsView, MatchView } from '../shared/match';
 import type { InningsEvent, SetEvent } from '../shared/scoring';
 import type { ScoreUpdate } from '../shared/updates';
-import type { Current, Store } from './store';
+import { ADMIN, type Current, type Store } from './store';
 
 export type Sender =
   | { role: 'admin'; sourceId: null; name: string }
@@ -51,8 +51,9 @@ function decide(update: ScoreUpdate, sender: Sender, { view, controller }: Curre
   if (sender.role === 'reader' && controller !== null) {
     throw new Conflict('A person is scoring this match.');
   }
-  if (sender.role === 'scorer' && controller !== null && controller !== sender.sourceId) {
-    if (!update.takeOver) throw new Conflict('Someone else is scoring this match.');
+  const mine = sender.sourceId ?? ADMIN;
+  if (sender.role !== 'reader' && controller !== null && controller !== mine && !update.takeOver) {
+    throw new Conflict('Someone else is scoring this match.');
   }
   if (event.type === 'undo') {
     if (sender.role === 'reader') throw new Conflict('A reader cannot undo.');
@@ -93,5 +94,5 @@ export const enterScore = (store: Store, matchId: number, update: ScoreUpdate, s
   store.change(matchId, sender, (current) => decide(update, sender, current), {
     requestId: update.requestId,
     // A person who scores takes the match over, and automatic readings stop.
-    takeControl: sender.role === 'scorer',
+    takeControl: sender.role !== 'reader',
   });
