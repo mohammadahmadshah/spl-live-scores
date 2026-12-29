@@ -14,4 +14,6 @@ npm run check   # types, lint, tests and build
 
 `src/client` is the website, `src/worker` is the API. It is built for Cloudflare Workers. Deploys are manual and need the owner's OK.
 
+Finished work goes into `develop`. The owner merges `develop` into `main`.
+
 See `docs/brief.md` for the scope and `CLAUDE.md` for the working rules.

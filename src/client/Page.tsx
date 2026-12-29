@@ -1,11 +1,25 @@
 import type { ReactNode } from 'react';
 
+const LINKS = [
+  ['/', 'Matches'],
+  ['/table', 'Table'],
+] as const;
+
 export function SiteBar() {
   return (
     <nav className="bar" aria-label="Main">
       <a className="brand" href="/">
         SPL Live
       </a>
+      <ul>
+        {LINKS.map(([href, name]) => (
+          <li key={href}>
+            <a href={href} aria-current={window.location.pathname === href ? 'page' : undefined}>
+              {name}
+            </a>
+          </li>
+        ))}
+      </ul>
     </nav>
   );
 }

@@ -1,7 +1,13 @@
 import { useEffect, useState } from 'react';
 import type { MatchResponse } from '../shared/api';
-import { type InningsView, isStale, type MatchView, overNumber } from '../shared/match';
-import { BALLS_PER_OVER, formatOvers, isLegal } from '../shared/scoring';
+import {
+  ballsLeftInOver,
+  type InningsView,
+  isStale,
+  type MatchView,
+  overNumber,
+} from '../shared/match';
+import { BALLS_PER_OVER, formatOvers } from '../shared/scoring';
 import {
   ageText,
   ballText,
@@ -187,29 +193,36 @@ function ThisOver({
   age: number | null;
 }) {
   const { thisOver, runRate } = innings;
-  const left = Math.max(0, BALLS_PER_OVER - thisOver.filter(isLegal).length);
+  const left = ballsLeftInOver(innings);
+  // The score was set directly part way through the over.
+  const unknown = thisOver.length === 0 && left < BALLS_PER_OVER;
   return (
     <section className="panel this-over">
       <div className="panel-heading">
         <h2>Over {overNumber(innings)}</h2>
         {thisOver.length > 0 && <span className="quiet">{overText(thisOver)}</span>}
       </div>
-      <ol className="balls">
-        {thisOver.map((ball, i) => {
-          const boundary = !ball.extra && (ball.runs === 4 || ball.runs === 6);
-          const kind = ball.wicket ? 'ball wicket' : boundary ? 'ball boundary' : 'ball';
-          return (
-            // biome-ignore lint/suspicious/noArrayIndexKey: balls are only ever added at the end
-            <li key={i} className={kind}>
-              {ballText(ball)}
-            </li>
-          );
-        })}
-        {Array.from({ length: left }, (_, i) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: identical empty places
-          <li key={`left-${i}`} className="ball left" aria-hidden="true" />
-        ))}
-      </ol>
+      {unknown ? (
+        <p className="quiet">The balls so far in this over were not recorded.</p>
+      ) : (
+        <ol className="balls">
+          {thisOver.map((ball, i) => {
+            const boundary = !ball.extra && (ball.runs === 4 || ball.runs === 6);
+            const text = ballText(ball);
+            const kind = ball.wicket ? 'ball wicket' : boundary ? 'ball boundary' : 'ball';
+            return (
+              // biome-ignore lint/suspicious/noArrayIndexKey: balls are only ever added at the end
+              <li key={i} className={text.length > 2 ? `${kind} small` : kind}>
+                {text}
+              </li>
+            );
+          })}
+          {Array.from({ length: left }, (_, i) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: identical empty places
+            <li key={`left-${i}`} className="ball left" aria-hidden="true" />
+          ))}
+        </ol>
+      )}
       <p className="rates">
         {runRate !== null && (
           <span>

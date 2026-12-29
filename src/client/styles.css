@@ -92,6 +92,22 @@ a {
   min-height: 48px;
 }
 
+.bar ul {
+  display: flex;
+  gap: 20px;
+}
+
+.bar li a {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.bar a[aria-current="page"] {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+
 .brand {
   font-size: 17px;
   font-weight: 800;
@@ -291,6 +307,10 @@ a {
 .ball.wicket {
   background: var(--ink);
   color: #fff;
+}
+
+.ball.small {
+  font-size: 16px;
 }
 
 .ball.left {
@@ -627,6 +647,95 @@ a {
   background: #d3dae5;
 }
 
+/* Points table */
+
+.tables {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  padding-top: 24px;
+}
+
+.tables-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 var(--gutter);
+  max-width: 70ch;
+}
+
+.tables-intro h1 {
+  font-size: 28px;
+  line-height: 1.2;
+}
+
+.group-table {
+  width: 100%;
+  border-collapse: collapse;
+  background: #fff;
+}
+
+.group-table caption {
+  padding: 0 var(--gutter) 10px;
+  background: var(--ground);
+  text-align: left;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.group-table th,
+.group-table td {
+  height: 46px;
+  padding: 0 5px;
+  text-align: right;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.group-table thead th {
+  height: 36px;
+  color: var(--quiet);
+  font-size: 13px;
+}
+
+.group-table abbr {
+  text-decoration: none;
+}
+
+.group-table tr > :first-child {
+  padding-left: var(--gutter);
+  text-align: left;
+}
+
+.group-table tr > :last-child {
+  padding-right: var(--gutter);
+}
+
+.group-table tbody tr {
+  border-top: 1px solid var(--line);
+}
+
+.group-table tbody tr.cut {
+  border-top: 2px solid var(--ink);
+}
+
+.group-table a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.group-table a:hover {
+  text-decoration: underline;
+}
+
+.group-table .points {
+  font-weight: 800;
+}
+
 /* Other pages */
 
 .message {
@@ -651,6 +760,11 @@ a {
 
 .footer p {
   max-width: 70ch;
+}
+
+.bar a:hover {
+  text-decoration: underline;
+  text-underline-offset: 6px;
 }
 
 @media (min-width: 900px) {
@@ -780,5 +894,34 @@ a {
   .match-list a,
   .home .panel {
     padding-inline: 20px;
+  }
+
+  .tables {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 32px 24px;
+    padding: 32px var(--gutter) 8px;
+  }
+
+  .tables-intro {
+    grid-column: 1 / -1;
+    padding: 0;
+  }
+
+  .group-table caption {
+    padding-inline: 0;
+  }
+
+  .group-table th,
+  .group-table td {
+    padding: 0 10px;
+  }
+
+  .group-table tr > :first-child {
+    padding-left: 20px;
+  }
+
+  .group-table tr > :last-child {
+    padding-right: 20px;
   }
 }
