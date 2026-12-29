@@ -4,12 +4,9 @@ import { createStore, type Store } from './store';
 import { testDatabase } from './testing';
 
 const admin = { sourceId: null, name: 'Admin' };
-const ball = (runs: number): Change => ({
-  type: 'event',
-  innings: 1,
-  team: 'a',
-  event: { type: 'ball', runs },
-});
+const ball = (runs: number): Change[] => [
+  { type: 'event', innings: 1, team: 'a', event: { type: 'ball', runs } },
+];
 let store: Store;
 let id: number;
 
@@ -24,7 +21,7 @@ beforeEach(async () => {
 test('changes are kept and worked out again', async () => {
   await store.change(id, admin, () => ball(4));
   await store.change(id, admin, () => ball(2));
-  await store.change(id, admin, () => ({ type: 'undo' }));
+  await store.change(id, admin, () => [{ type: 'undo' }]);
   expect((await store.match(id))?.innings[0]).toMatchObject({ team: 'Reds', runs: 4, balls: 1 });
   expect((await store.matches())[0]?.innings[0]).toMatchObject({ runs: 4, card: null });
   expect((await store.history(id)).map(({ change }) => change.type)).toEqual([
@@ -46,15 +43,20 @@ test('the same request sent twice counts once', async () => {
 });
 
 test('a refused change leaves nothing behind', async () => {
-  const wrong: Change = { ...ball(0), innings: 2 } as Change;
-  await expect(store.change(id, admin, () => wrong)).rejects.toThrow('first innings');
-  await expect(store.change(id, admin, () => ({ type: 'undo' }))).rejects.toThrow('nothing');
+  const wrong: Change = {
+    type: 'event',
+    innings: 2,
+    team: 'a',
+    event: { type: 'ball', runs: 0 },
+  };
+  await expect(store.change(id, admin, () => [wrong])).rejects.toThrow('first innings');
+  await expect(store.change(id, admin, () => [{ type: 'undo' }])).rejects.toThrow('nothing');
   expect(await store.history(id)).toEqual([]);
 });
 
 test('renaming a team updates its matches, and the squad spells the names', async () => {
   const event = { type: 'ball', runs: 6, batter: 'R. SHARMA', bowler: 'Z' } as const;
-  await store.change(id, admin, () => ({ type: 'event', innings: 1, team: 'a', event }));
+  await store.change(id, admin, () => [{ type: 'event', innings: 1, team: 'a', event }]);
   await store.saveTeam(1, { name: 'Scarlets', group: 'A', squad: ['Rohit Sharma'] });
   const match = await store.match(id);
   expect(match?.teams).toEqual(['Scarlets', 'Blues']);
@@ -64,7 +66,7 @@ test('renaming a team updates its matches, and the squad spells the names', asyn
 test('confirming does not make an old score look new', async () => {
   const before = await store.change(id, admin, () => ball(1));
   await new Promise((done) => setTimeout(done, 5));
-  const after = await store.change(id, admin, () => ({ type: 'confirm', value: true }));
+  const after = await store.change(id, admin, () => [{ type: 'confirm', value: true }]);
   expect(after.updatedAt).toBe(before.updatedAt);
   expect(await store.confirmedMatches()).toHaveLength(1);
 });
