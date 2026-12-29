@@ -144,10 +144,21 @@ export type Total = Pick<InningsState, 'runs' | 'wickets' | 'balls'>;
 export type Result =
   | { winner: 'first'; byRuns: number }
   | { winner: 'second'; byWickets: number; ballsLeft: number }
-  | { winner: 'tie' };
+  | { winner: Side; bySuperOver: true };
 
-/** The result of a match in which both innings have ended. */
-export function matchResult(first: Total, second: Total, overs: number): Result {
+/** The side that batted first, or the side that chased. */
+export type Side = 'first' | 'second';
+
+/**
+ * The result of a match in which both innings have ended.
+ * Null when the scores are level and the super over has not been decided.
+ */
+export function matchResult(
+  first: Total,
+  second: Total,
+  overs: number,
+  superOverWinner?: Side,
+): Result | null {
   if (second.runs > first.runs) {
     return {
       winner: 'second',
@@ -155,6 +166,8 @@ export function matchResult(first: Total, second: Total, overs: number): Result 
       ballsLeft: overs * BALLS_PER_OVER - second.balls,
     };
   }
-  if (second.runs === first.runs) return { winner: 'tie' };
+  if (second.runs === first.runs) {
+    return superOverWinner ? { winner: superOverWinner, bySuperOver: true } : null;
+  }
   return { winner: 'first', byRuns: first.runs - second.runs };
 }
