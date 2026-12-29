@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import type { MatchesResponse, MatchResponse, TablesResponse } from '../shared/api';
 import { createApp } from './app';
+import { withPreview } from './preview';
 import { sampleStore } from './sample';
 
 const app = createApp(sampleStore);
@@ -47,4 +48,26 @@ test('a table for each group', async () => {
   expect(body.tables.map((table) => table.group)).toEqual(['A', 'B', 'C', 'D']);
   for (const { standings } of body.tables) expect(standings).toHaveLength(4);
   expect(body.tables[2]?.standings[0]).toMatchObject({ team: 'Afghanistan', points: 2 });
+});
+
+test('a shared match link carries the teams and the score', async () => {
+  const page = '<head><title>SPL Live</title><meta name="description" content="x" /></head>';
+  const env = { ASSETS: { fetch: async () => new Response(page) } };
+  const { body } = await get<MatchesResponse>('/api/matches');
+  const id = body.matches.find((match) => match.chase)?.id;
+  const html = await (await app.request(`/match/${id}`, {}, env)).text();
+  expect(html).toContain('<title>Sample: West Indies 164/6 (20.0), USA 118/4 (13.4)</title>');
+  expect(html).toContain('USA need 47 runs from 38 balls');
+  expect(html.match(/name="description"/g)).toHaveLength(1);
+  expect((await app.request('/match/999', {}, env)).status).toBe(404);
+});
+
+test('team names cannot break out of the preview tags', () => {
+  const html = withPreview('<title>x</title>', {
+    title: '"><script>$&',
+    description: 'a & b',
+    url: 'https://example.com/match/1',
+  });
+  expect(html).not.toContain('<script>');
+  expect(html).toContain('&quot;&gt;&lt;script&gt;$&amp;');
 });
