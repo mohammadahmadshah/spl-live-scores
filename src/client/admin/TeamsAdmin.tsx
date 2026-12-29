@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import type { TeamView } from '../../shared/updates';
+import { ConfirmButton, Field, Form } from '../form';
 import { TeamName } from '../HomePage';
 import { request } from '../request';
-import { ConfirmButton, Field, Form } from './form';
 
 type Props = { teams: TeamView[]; onChange: () => Promise<void> };
 

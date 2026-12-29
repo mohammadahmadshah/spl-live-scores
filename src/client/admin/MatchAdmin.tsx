@@ -4,9 +4,9 @@ import type { MatchView } from '../../shared/match';
 import { formatOvers, parseOvers } from '../../shared/scoring';
 import { ballText, scoreText, situationText } from '../../shared/text';
 import type { AdminAction, AdminMatch, TeamView } from '../../shared/updates';
+import { ConfirmButton, Field, Form, Problem, useAction } from '../form';
 import { RequestError, request } from '../request';
 import { FixtureForm } from './FixtureForm';
-import { ConfirmButton, Field, Form, Problem, useAction } from './form';
 
 export function MatchAdmin({ id, teams }: { id: string; teams: TeamView[] }) {
   const path = `/api/admin/matches/${id}`;

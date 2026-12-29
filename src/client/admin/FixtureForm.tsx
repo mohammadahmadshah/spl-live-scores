@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { FixtureInput, TeamView } from '../../shared/updates';
-import { Field, Form } from './form';
+import { Field, Form } from '../form';
 
 /** `datetime-local` works in the admin's own time zone, without saying so. */
 const toLocal = (iso: string | null) => {

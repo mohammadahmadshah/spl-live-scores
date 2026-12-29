@@ -9,14 +9,16 @@ import { TablesPage } from './TablesPage';
 
 // Most visitors never need it, so it is not part of what they download.
 const AdminApp = lazy(() => import('./admin/AdminApp'));
+const ScoreApp = lazy(() => import('./score/ScoreApp'));
 
 function App() {
   const match = /^\/match\/([^/]+)\/?$/.exec(window.location.pathname);
   if (match?.[1]) return <MatchPage id={match[1]} />;
-  if (/^\/admin(\/|$)/.test(window.location.pathname)) {
+  const [, section] = window.location.pathname.split('/');
+  if (section === 'admin' || section === 'score') {
     return (
       <Suspense fallback={<MessagePage title="Loading" />}>
-        <AdminApp />
+        {section === 'admin' ? <AdminApp /> : <ScoreApp />}
       </Suspense>
     );
   }
