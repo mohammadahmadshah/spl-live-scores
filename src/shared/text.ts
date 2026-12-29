@@ -44,6 +44,7 @@ export function situationText(match: MatchView): string | null {
       ? `${team} won by ${count(match.result.byRuns, 'run')}`
       : `${team} won by ${count(match.result.byWickets, 'wicket')}`;
   }
+  if (match.status === 'finished') return 'The final score was not seen';
   if (match.status === 'super-over') return 'Scores level. Super over to come.';
   if (match.status === 'innings-break' && first && match.target !== null) {
     const rate = (match.target / match.overs).toFixed(2);

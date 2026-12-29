@@ -150,6 +150,91 @@ describe('from score bar readings', () => {
     ]);
   });
 
+  test('when more was missed than one ball, nothing is made up', () => {
+    const card = scorecard(
+      [
+        read(
+          9,
+          0,
+          '0.4',
+          [
+            ['A', 9, 3],
+            ['B', 0, 1],
+          ],
+          ['Z', '0.4', 9, 0],
+        ),
+        read(
+          20,
+          1,
+          '1.5',
+          [
+            ['C', 0, 0],
+            ['B', 4, 4],
+          ],
+          ['Y', '0.5', 7, 1],
+        ),
+      ],
+      T20,
+    );
+    expect(card.batting[0]).toMatchObject({ runs: 9, balls: 3, fours: null, out: true });
+    expect(card.complete).toBe(false);
+  });
+
+  test('boundaries are unknown when the innings went on after the batters were last seen', () => {
+    const events: InningsEvent[] = [
+      read(
+        4,
+        0,
+        '0.2',
+        [
+          ['A', 4, 1],
+          ['B', 0, 1],
+        ],
+        ['Z', '0.2', 4, 0],
+      ),
+      { type: 'set', runs: 20, wickets: 0, balls: 8 },
+    ];
+    const seen = scorecard(events.slice(0, 1), T20).batting;
+    expect(seen.map(({ fours }) => fours)).toEqual([1, 0]);
+    const later = scorecard(events, T20).batting;
+    expect(later.map(({ fours, sixes }) => [fours, sixes])).toEqual([
+      [null, null],
+      [null, null],
+    ]);
+  });
+
+  test('when both batters are gone, neither has certain boundaries', () => {
+    const card = scorecard(
+      [
+        read(
+          4,
+          0,
+          '0.2',
+          [
+            ['A', 4, 1],
+            ['B', 0, 1],
+          ],
+          ['Z', '0.2', 4, 0],
+        ),
+        read(
+          30,
+          2,
+          '3.0',
+          [
+            ['C', 6, 5],
+            ['D', 0, 0],
+          ],
+          ['Y', '1.0', 9, 1],
+        ),
+      ],
+      T20,
+    );
+    expect(card.batting.slice(0, 2).map(({ fours, out }) => [fours, out])).toEqual([
+      [null, true],
+      [null, true],
+    ]);
+  });
+
   test("the bowler's last ball is worked out from the score", () => {
     const events: InningsEvent[] = [
       read(

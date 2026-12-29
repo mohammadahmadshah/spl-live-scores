@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { MatchResponse } from '../shared/api';
 import type { InningsEvent } from '../shared/scoring';
 import type { ScoreUpdate } from '../shared/updates';
@@ -21,6 +21,10 @@ beforeEach(async () => {
   await store.saveTeam(null, { name: 'Blues', group: 'A', squad: [] });
   const fixture = { group: 'A', teamA: 1, teamB: 2, overs: 20, startsAt: null };
   await store.saveFixture(null, { ...fixture, streamA: null, streamB: null });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
 });
 
 async function source(kind: SourceKind, name: string) {
@@ -147,6 +151,34 @@ describe('readings', () => {
     expect(match).toMatchObject({ status: 'live', target: 96 });
     expect(match.innings[0]).toMatchObject({ wickets: 10, end: 'all-out' });
     expect((await send(set(97, 9, 56), { innings: 1 })).status).toBe(422);
+  });
+
+  test('the second innings may first be seen well after it started, by who is batting', async () => {
+    const { send } = await source('reader', 'Stream');
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-29T10:00:00Z') });
+    await send(set(125, 5, 93));
+    // Nobody bowls 27 balls in no time.
+    expect((await send(set(22, 3, 27), { innings: 2, team: 'Blues' })).status).toBe(422);
+    vi.setSystemTime(new Date('2026-12-29T10:15:00Z'));
+    expect((await send(set(22, 3, 27), { innings: 2, team: undefined })).status).toBe(422);
+    // This could still be the first innings, whatever the name says.
+    expect((await send(set(128, 5, 95), { innings: 2, team: 'Blues' })).status).toBe(422);
+    const { match } = await send(set(22, 3, 27), { innings: 2, team: 'Blues' });
+    expect(match.innings.map(({ team, runs }) => [team, runs])).toEqual([
+      ['Reds', 125],
+      ['Blues', 22],
+    ]);
+    // Reds went on after 125, so there is nothing to chase yet, and later no result.
+    expect(match.innings[0]).toMatchObject({ wickets: 5, end: 'not-seen' });
+    expect(match).toMatchObject({ target: null, chase: null });
+    await send(set(80, 9, 99), { innings: 2, team: 'Blues' });
+    const ended = await send({ type: 'end' }, { innings: 2, team: 'Blues' });
+    expect(ended.match).toMatchObject({ status: 'finished', result: null });
+
+    // A person who knows the final score settles it.
+    const person = await source('scorer', 'Sam');
+    const fixed = await person.send(set(161, 9, 120), { innings: 1 });
+    expect(fixed.match.result).toMatchObject({ team: 'Reds', byRuns: 81 });
   });
 
   test('a misread start of the second innings does not end the first', async () => {
