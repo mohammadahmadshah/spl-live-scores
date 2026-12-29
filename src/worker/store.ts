@@ -15,6 +15,10 @@ export type FixtureInput = {
 /** Who made a change. The admin has no source. */
 export type Author = { sourceId: number | null; name: string };
 
+export type SourceKind = 'scorer' | 'reader';
+export type SourceStatus = 'requested' | 'active' | 'off';
+export type Source = { id: number; kind: SourceKind; name: string; status: SourceStatus };
+
 type MatchRow = {
   id: number;
   group_name: string;
@@ -60,7 +64,12 @@ export type Store = ReturnType<typeof createStore>;
 export type Current = { record: MatchRecord; view: MatchView; controller: number | null };
 
 export function createStore(db: Database) {
-  const parse = (row: { json: string }) => withAge(JSON.parse(row.json) as MatchView);
+  type ViewRow = { json: string; checkedAt: string | null };
+  const parse = ({ json, checkedAt }: ViewRow) => {
+    const view = JSON.parse(json) as MatchView;
+    const updatedAt = [view.updatedAt, checkedAt].reduce((a, b) => ((a ?? '') > (b ?? '') ? a : b));
+    return withAge({ ...view, updatedAt });
+  };
 
   async function load(id: number) {
     const row = await db.prepare(`${MATCH} WHERE m.id = ?`).bind(id).first<MatchRow>();
@@ -116,8 +125,8 @@ export function createStore(db: Database) {
     /** Every match, without the over by over and the scorecards. */
     async matches(): Promise<MatchView[]> {
       const { results } = await db
-        .prepare('SELECT summary AS json FROM matches ORDER BY id')
-        .all<{ json: string }>();
+        .prepare('SELECT summary AS json, checked_at AS checkedAt FROM matches ORDER BY id')
+        .all<ViewRow>();
       return results.map(parse);
     },
 
@@ -125,18 +134,18 @@ export function createStore(db: Database) {
     async confirmedMatches(): Promise<MatchView[]> {
       const { results } = await db
         .prepare(
-          `SELECT view AS json FROM matches
+          `SELECT view AS json, checked_at AS checkedAt FROM matches
            WHERE json_extract(summary, '$.confirmed') = 1 ORDER BY id`,
         )
-        .all<{ json: string }>();
+        .all<ViewRow>();
       return results.map(parse);
     },
 
     async match(id: number): Promise<MatchView | null> {
       const row = await db
-        .prepare('SELECT view AS json FROM matches WHERE id = ?')
+        .prepare('SELECT view AS json, checked_at AS checkedAt FROM matches WHERE id = ?')
         .bind(id)
-        .first<{ json: string }>();
+        .first<ViewRow>();
       return row && parse(row);
     },
 
@@ -165,12 +174,13 @@ export function createStore(db: Database) {
 
     /**
      * Adds to a match's history and returns the new view. `decide` sees the match as it is now and
-     * returns the change to make, or throws to refuse.
+     * returns the changes to make, or throws to refuse. No changes means the score was checked and is
+     * still right.
      */
     async change(
       id: number,
       author: Author,
-      decide: (current: Current) => Change | Change[],
+      decide: (current: Current) => Change[],
       { requestId = null, takeControl }: { requestId?: string | null; takeControl?: boolean } = {},
     ): Promise<MatchView> {
       for (let attempt = 0; attempt < 5; attempt++) {
@@ -178,7 +188,15 @@ export function createStore(db: Database) {
         const now = build(row, changes, updatedAt);
         if (requestId && results.some((entry) => entry.request_id === requestId)) return now.view;
 
-        const added = [decide({ ...now, controller: row.controller })].flat();
+        const added = decide({ ...now, controller: row.controller });
+        if (added.length === 0) {
+          const checkedAt = new Date().toISOString();
+          await db
+            .prepare('UPDATE matches SET checked_at = ? WHERE id = ?')
+            .bind(checkedAt, id)
+            .run();
+          return withAge({ ...now.view, updatedAt: checkedAt });
+        }
         const madeAt = new Date().toISOString();
         const changed = added.some(isScore) ? madeAt : updatedAt;
         const { view } = build(row, [...changes, ...added], changed);
@@ -217,6 +235,42 @@ export function createStore(db: Database) {
 
     async setController(id: number, sourceId: number | null) {
       await db.prepare('UPDATE matches SET controller = ? WHERE id = ?').bind(sourceId, id).run();
+    },
+
+    async addSource(kind: SourceKind, name: string, tokenHash: string, status: SourceStatus) {
+      const row = await db
+        .prepare(
+          `INSERT INTO sources (kind, name, token_hash, status, created_at)
+           VALUES (?, ?, ?, ?, ?) RETURNING id, kind, name, status`,
+        )
+        .bind(kind, name, tokenHash, status, new Date().toISOString())
+        .first<Source>();
+      if (!row) throw new Error('The source was not saved');
+      return row;
+    },
+
+    async sourceByToken(tokenHash: string) {
+      return db
+        .prepare('SELECT id, kind, name, status FROM sources WHERE token_hash = ?')
+        .bind(tokenHash)
+        .first<Source>();
+    },
+
+    async sources(): Promise<Source[]> {
+      const { results } = await db
+        .prepare('SELECT id, kind, name, status FROM sources ORDER BY id DESC')
+        .all<Source>();
+      return results;
+    },
+
+    /** Switching a source off also takes it off any match it was scoring. */
+    async setSourceStatus(id: number, status: SourceStatus) {
+      await db.batch([
+        db.prepare('UPDATE sources SET status = ? WHERE id = ?').bind(status, id),
+        ...(status === 'active'
+          ? []
+          : [db.prepare('UPDATE matches SET controller = NULL WHERE controller = ?').bind(id)]),
+      ]);
     },
 
     async saveFixture(id: number | null, input: FixtureInput): Promise<MatchView> {

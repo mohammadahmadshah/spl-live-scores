@@ -25,6 +25,8 @@ CREATE TABLE matches (
   controller INTEGER REFERENCES sources (id) ON DELETE SET NULL,
   -- Number of the last change. Two writers cannot both use the next one.
   version INTEGER NOT NULL DEFAULT 0,
+  -- Last time a source saw that the score is still the same.
+  checked_at TEXT,
   -- Worked out from the changes on every write, so reading a page stays cheap.
   summary TEXT NOT NULL,
   view TEXT NOT NULL,

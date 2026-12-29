@@ -1,11 +1,17 @@
 import { Hono } from 'hono';
 import type { MatchesResponse, MatchResponse, TablesResponse } from '../shared/api';
-import { finishedMatches } from '../shared/match';
+import { HistoryError } from '../shared/history';
+import { finishedMatches, MatchError } from '../shared/match';
+import { ScoringError } from '../shared/scoring';
 import { standings } from '../shared/standings';
 import { shareText } from '../shared/text';
+import type { SourceView } from '../shared/updates';
+import { senderOf, sourceOf } from './access';
 import type { Database } from './db';
+import { Conflict, enterScore, Implausible } from './entry';
+import { InputError, scoreUpdate } from './input';
 import { withPreview } from './preview';
-import { createStore } from './store';
+import { createStore, NotFound } from './store';
 
 export type Bindings = {
   ASSETS: { fetch(url: URL): Promise<Response> };
@@ -13,6 +19,18 @@ export type Bindings = {
 };
 
 const matchId = (text: string) => (/^\d{1,9}$/.test(text) ? Number(text) : -1);
+
+const MOST_BYTES = 20_000;
+
+async function readJson(request: Request): Promise<unknown> {
+  const body = await request.text();
+  if (body.length > MOST_BYTES) throw new InputError('That is too much at once.');
+  try {
+    return JSON.parse(body);
+  } catch {
+    throw new InputError('That could not be read.');
+  }
+}
 
 export function createApp() {
   const app = new Hono<{ Bindings: Bindings }>();
@@ -51,6 +69,22 @@ export function createApp() {
     return c.json({ sample, tables } satisfies TablesResponse);
   });
 
+  /** Who a private link belongs to, and whether it works yet. */
+  app.get('/api/me', async (c) => {
+    const store = createStore(c.env.DB);
+    const source = await sourceOf(store, c.req.header('Authorization'));
+    return source ? c.json(source satisfies SourceView) : c.json({ error: 'Unknown link' }, 401);
+  });
+
+  app.post('/api/matches/:id/scores', async (c) => {
+    const store = createStore(c.env.DB);
+    const source = await sourceOf(store, c.req.header('Authorization'));
+    if (source?.status !== 'active') return c.json({ error: 'You cannot score this match' }, 401);
+    const update = scoreUpdate(await readJson(c.req.raw));
+    const match = await enterScore(store, matchId(c.req.param('id')), update, senderOf(source));
+    return c.json({ sample: await store.isSample(), match } satisfies MatchResponse);
+  });
+
   app.get('/match/:id', async (c) => {
     const page = await c.env.ASSETS.fetch(new URL('/', c.req.url));
     const store = createStore(c.env.DB);
@@ -69,6 +103,17 @@ export function createApp() {
 
   app.notFound((c) => c.json({ error: 'Not found' }, 404));
   app.onError((error, c) => {
+    if (error instanceof InputError) return c.json({ error: error.message }, 400);
+    if (error instanceof NotFound) return c.json({ error: error.message }, 404);
+    if (error instanceof Conflict) return c.json({ error: error.message }, 409);
+    if (
+      error instanceof Implausible ||
+      error instanceof HistoryError ||
+      error instanceof MatchError ||
+      error instanceof ScoringError
+    ) {
+      return c.json({ error: error.message }, 422);
+    }
     console.error(error);
     return c.json({ error: 'Something went wrong' }, 500);
   });
