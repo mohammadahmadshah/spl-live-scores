@@ -20,6 +20,7 @@ import {
 } from '../shared/text';
 import { OverChart } from './OverChart';
 import { Footer, MessagePage, SampleNotice, SiteBar } from './Page';
+import { ScorecardPanel } from './ScorecardPanel';
 import { teamStyle } from './teams';
 import { ageOf, useApi, useSecondsSince } from './useApi';
 
@@ -174,6 +175,13 @@ function MatchBody({ match, age }: { match: MatchView; age: number | null }) {
         )}
         {watching && match.status !== 'finished' && <StreamPlayer match={match} team={watching} />}
         <OverChart match={match} />
+        {match.innings.toReversed().map((innings) => (
+          <ScorecardPanel
+            key={innings.team}
+            innings={innings}
+            bowlers={opponentOf(match, innings.team)}
+          />
+        ))}
         {match.innings.toReversed().map((innings) => (
           <EarlierOvers key={innings.team} innings={innings} open={innings === current} />
         ))}

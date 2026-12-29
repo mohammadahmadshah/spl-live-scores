@@ -3,9 +3,10 @@ import type { Change } from '../../shared/history';
 import type { MatchView } from '../../shared/match';
 import { formatOvers, parseOvers } from '../../shared/scoring';
 import { ballText, scoreText, situationText } from '../../shared/text';
-import type { AdminAction, AdminMatch, TeamView } from '../../shared/updates';
+import type { AdminAction, AdminMatch, ScoreUpdate, TeamView } from '../../shared/updates';
 import { ConfirmButton, Field, Form, Problem, useAction } from '../form';
 import { RequestError, request } from '../request';
+import { CardForm } from './CardForm';
 import { FixtureForm } from './FixtureForm';
 
 export function MatchAdmin({ id, teams }: { id: string; teams: TeamView[] }) {
@@ -123,6 +124,35 @@ export function MatchAdmin({ id, teams }: { id: string; teams: TeamView[] }) {
           </details>
         </section>
       )}
+
+      {!match.confirmed &&
+        match.innings.map((innings, i) => {
+          const own = innings.team === match.teams[0] ? 0 : 1;
+          return (
+            // A new form whenever the saved card changes, so it never shows old numbers.
+            <section key={`${innings.team}-${JSON.stringify(innings.card)}`} className="panel">
+              <details>
+                <summary>
+                  <h2>{innings.team} scorecard</h2>
+                </summary>
+                <CardForm
+                  innings={innings}
+                  batting={data.squads[own]}
+                  bowling={data.squads[own === 0 ? 1 : 0]}
+                  onSave={async (event) => {
+                    await request('POST', `/api/matches/${id}/scores`, {
+                      requestId: crypto.randomUUID(),
+                      innings: i === 0 ? 1 : 2,
+                      event,
+                      takeOver: true,
+                    } satisfies ScoreUpdate);
+                    await reload();
+                  }}
+                />
+              </details>
+            </section>
+          );
+        })}
 
       <section className="panel">
         <details>

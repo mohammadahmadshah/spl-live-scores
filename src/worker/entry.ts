@@ -1,7 +1,7 @@
 /** The one way a score gets in, whoever sends it. */
 import type { Change, TeamSide } from '../shared/history';
 import type { InningsView, MatchView } from '../shared/match';
-import type { InningsEvent, SetEvent } from '../shared/scoring';
+import { formatOvers, type InningsEvent, type SetEvent } from '../shared/scoring';
 import type { ScoreUpdate } from '../shared/updates';
 import { ADMIN, type Current, type Store } from './store';
 
@@ -31,6 +31,30 @@ function checkReading(event: InningsEvent, now: InningsView | undefined) {
   if (!possible) {
     throw new Implausible(
       `${event.runs}/${event.wickets} cannot follow ${before.runs}/${before.wickets}.`,
+    );
+  }
+}
+
+/** A typed in scorecard has to agree with the score it belongs to. */
+function checkCard(event: InningsEvent, now: InningsView | undefined) {
+  if (event.type !== 'card') return;
+  if (!now) throw new Implausible('Enter the score of this innings first.');
+  const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+  const runs = sum(event.batting.map((entry) => entry.runs));
+  const out = event.batting.filter((entry) => entry.out).length;
+  const balls = sum(event.bowling.map((entry) => entry.balls));
+  if (runs > now.runs)
+    throw new Implausible(`The batters have ${runs} runs, but the score is ${now.runs}.`);
+  if (out > now.wickets)
+    throw new Implausible(`The card shows ${out} out, but the score has ${now.wickets} wickets.`);
+  if (!event.complete) return;
+  if (out < now.wickets) {
+    throw new Implausible(`The score has ${now.wickets} wickets, but the card shows ${out} out.`);
+  }
+  // The very last ball of an innings is sometimes not in the score.
+  if (Math.abs(balls - now.balls) > 1) {
+    throw new Implausible(
+      `The bowlers have ${formatOvers(balls)} overs, but ${formatOvers(now.balls)} were bowled.`,
     );
   }
 }
@@ -73,6 +97,7 @@ function decide(update: ScoreUpdate, sender: Sender, { view, controller }: Curre
     throw new Implausible(`${update.team} are not batting in this innings.`);
   }
 
+  checkCard(event, now);
   if (sender.role === 'reader') {
     if (innings === 1 && second) throw new Implausible('The first innings has ended.');
     // The bar never shows how the first innings ended. The second one starting says that it did.
