@@ -211,14 +211,12 @@ function ThisOver({
             const text = ballText(ball);
             const kind = ball.wicket ? 'ball wicket' : boundary ? 'ball boundary' : 'ball';
             return (
-              // biome-ignore lint/suspicious/noArrayIndexKey: balls are only ever added at the end
               <li key={i} className={text.length > 2 ? `${kind} small` : kind}>
                 {text}
               </li>
             );
           })}
           {Array.from({ length: left }, (_, i) => (
-            // biome-ignore lint/suspicious/noArrayIndexKey: identical empty places
             <li key={`left-${i}`} className="ball left" aria-hidden="true" />
           ))}
         </ol>

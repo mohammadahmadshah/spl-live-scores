@@ -5,7 +5,9 @@ Read `docs/brief.md` before starting any task.
 ## Workflow
 
 - Work from GitHub issues, one issue per branch and one pull request per issue.
-- Never push to `main` and never merge a pull request. The owner merges.
+- Finished work goes into `develop` through a pull request once its checks pass.
+- Never push to `main` and never merge into it. Only the owner does.
+- Never push directly to `develop` either.
 - Never deploy without the owner's explicit OK.
 - Do not start work ahead of the agreed step. If an issue is unclear, ask in it.
 - Push work in progress before ending a session.
