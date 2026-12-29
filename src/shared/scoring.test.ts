@@ -198,6 +198,15 @@ describe('rates and results', () => {
       winner: 'first',
       byRuns: 112,
     });
-    expect(matchResult(total(150, 5, '20'), total(150, 9, '20'), 20)).toEqual({ winner: 'tie' });
+  });
+
+  test('level scores go to a super over', () => {
+    const level = [total(150, 5, '20'), total(150, 9, '20'), 20] as const;
+    expect(matchResult(...level)).toBeNull();
+    expect(matchResult(...level, 'second')).toEqual({ winner: 'second', bySuperOver: true });
+    expect(matchResult(total(151, 5, '20'), total(150, 9, '20'), 20, 'second')).toEqual({
+      winner: 'first',
+      byRuns: 1,
+    });
   });
 });
