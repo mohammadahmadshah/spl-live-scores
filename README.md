@@ -1,2 +1,17 @@
-# spl-live-scores
-Live scores for spl
+# SPL Live Scores
+
+Live scores, fixtures and stats for the Super Premier League (SPL), a Cricket 26 online league.
+
+## Run it
+
+Needs Node 22 or later.
+
+```sh
+npm install
+npm run dev     # local site with the API
+npm run check   # types, lint, tests and build
+```
+
+`src/client` is the website, `src/worker` is the API. It is built for Cloudflare Workers. Deploys are manual and need the owner's OK.
+
+See `docs/brief.md` for the scope and `CLAUDE.md` for the working rules.
