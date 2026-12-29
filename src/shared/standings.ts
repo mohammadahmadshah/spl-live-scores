@@ -1,23 +1,25 @@
-import { BALLS_PER_OVER, MAX_WICKETS, matchResult, type Total } from './scoring';
+import { BALLS_PER_OVER, MAX_WICKETS, matchResult, type Side, type Total } from './scoring';
 
 export type FinishedMatch = {
   /** The side that batted first, and the side that chased. */
   first: string;
   second: string;
   overs: number;
-} & ({ outcome: 'completed'; totals: [Total, Total] } | { outcome: 'no-result' });
+} & (
+  | { outcome: 'completed'; totals: [Total, Total]; superOverWinner?: Side }
+  | { outcome: 'no-result' }
+);
 
-export type PointsRules = { win: number; tie: number; noResult: number };
+export type PointsRules = { win: number; noResult: number };
 
-/** The usual T20 points. SPL has not confirmed ties and no results. */
-export const DEFAULT_POINTS: PointsRules = { win: 2, tie: 1, noResult: 1 };
+/** There are no ties: a super over decides them. SPL has not confirmed the no result points. */
+export const DEFAULT_POINTS: PointsRules = { win: 2, noResult: 1 };
 
 export type Standing = {
   team: string;
   played: number;
   won: number;
   lost: number;
-  tied: number;
   noResult: number;
   points: number;
   /** Null until the team has a completed match. */
@@ -41,7 +43,6 @@ export function standings(
         team,
         won: 0,
         lost: 0,
-        tied: 0,
         noResult: 0,
         runsFor: 0,
         ballsFor: 0,
@@ -66,16 +67,13 @@ export function standings(
     }
 
     const [a, b] = match.totals;
-    const { winner } = matchResult(a, b, match.overs);
-    if (winner === 'tie') {
-      first.tied++;
-      second.tied++;
-    } else {
-      const [won, lost] = winner === 'first' ? [first, second] : [second, first];
-      won.won++;
-      lost.lost++;
-    }
+    const result = matchResult(a, b, match.overs, match.superOverWinner);
+    if (!result) throw new Error(`${match.first} v ${match.second} still needs a super over.`);
+    const [winner, loser] = result.winner === 'first' ? [first, second] : [second, first];
+    winner.won++;
+    loser.lost++;
 
+    // Super over runs are not in the totals, so they never reach the net run rate.
     const aBalls = ballsForRate(a, match.overs);
     const bBalls = ballsForRate(b, match.overs);
     first.runsFor += a.runs;
@@ -90,15 +88,14 @@ export function standings(
 
   return [...rows.values()]
     .map((row): Standing => {
-      const { team, won, lost, tied, noResult } = row;
+      const { team, won, lost, noResult } = row;
       return {
         team,
-        played: won + lost + tied + noResult,
+        played: won + lost + noResult,
         won,
         lost,
-        tied,
         noResult,
-        points: won * points.win + tied * points.tie + noResult * points.noResult,
+        points: won * points.win + noResult * points.noResult,
         netRunRate:
           row.ballsFor && row.ballsAgainst
             ? BALLS_PER_OVER * (row.runsFor / row.ballsFor - row.runsAgainst / row.ballsAgainst)

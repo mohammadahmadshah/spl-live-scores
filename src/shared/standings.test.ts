@@ -51,13 +51,19 @@ test('net run rate uses total runs and balls, not the average of each match', ()
   expect(row(matches, 'Reds').netRunRate).toBeCloseTo(261 / 25 - 160 / 40, 6);
 });
 
-test('ties and no results share the points, and a no result leaves the rate alone', () => {
+test('a super over decides level scores and leaves the net run rate alone', () => {
+  const level = played('Reds', total(150, 5, '20'), 'Blues', total(150, 8, '20'));
+  expect(() => standings(TEAMS, [level])).toThrow('super over');
+  const matches = [{ ...level, superOverWinner: 'second' as const }];
+  expect(row(matches, 'Blues')).toMatchObject({ won: 1, points: 2, netRunRate: 0 });
+  expect(row(matches, 'Reds')).toMatchObject({ lost: 1, points: 0, netRunRate: 0 });
+});
+
+test('a no result shares the points and leaves the rate alone', () => {
   const matches: FinishedMatch[] = [
-    played('Reds', total(150, 5, '20'), 'Blues', total(150, 8, '20')),
     { first: 'Reds', second: 'Greens', overs: 20, outcome: 'no-result' },
   ];
-  expect(row(matches, 'Reds')).toMatchObject({ played: 2, tied: 1, noResult: 1, points: 2 });
-  expect(row(matches, 'Reds').netRunRate).toBe(0);
+  expect(row(matches, 'Reds')).toMatchObject({ played: 1, noResult: 1, points: 1 });
   expect(row(matches, 'Greens').netRunRate).toBeNull();
 });
 
