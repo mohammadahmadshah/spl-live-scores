@@ -9,10 +9,11 @@ Needs Node 22 or later.
 ```sh
 npm install
 npm run dev     # local site with the API
+                # then open /api/dev/reset once to create the database with sample matches
 npm run check   # types, lint, tests and build
 ```
 
-`src/client` is the website, `src/worker` is the API. It is built for Cloudflare Workers. Deploys are manual and need the owner's OK.
+`src/client` is the website, `src/worker` is the API, `src/shared` holds the cricket rules both use and `migrations` the database. It is built for Cloudflare Workers. Deploys are manual and need the owner's OK.
 
 Finished work goes into `develop`. The owner merges `develop` into `main`.
 

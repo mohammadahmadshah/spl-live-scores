@@ -1,4 +1,14 @@
 import { createApp } from './app';
-import { sampleStore } from './sample';
+import { resetDatabase } from './dev';
 
-export default createApp(sampleStore);
+const app = createApp();
+
+// Only while developing. The build leaves this out.
+if (import.meta.env.DEV) {
+  app.get('/api/dev/reset', async (c) => {
+    await resetDatabase(c.env.DB);
+    return c.redirect('/');
+  });
+}
+
+export default app;

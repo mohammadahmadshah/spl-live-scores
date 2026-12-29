@@ -1,7 +1,8 @@
 /** Made-up matches for building and testing the site. No fixture or score here is real. */
-import type { MatchRecord } from '../shared/match';
-import { BALLS_PER_OVER, type InningsEvent, parseOvers } from '../shared/scoring';
-import type { MatchStore, Team } from './store';
+import type { Change, TeamSide } from '../shared/history';
+import { BALLS_PER_OVER, type BallEvent, type InningsEvent, parseOvers } from '../shared/scoring';
+import type { Database } from './db';
+import { createStore } from './store';
 
 const GROUPS: Record<string, [string, string, string, string]> = {
   A: ['Australia', 'Ireland', 'Namibia', 'Sri Lanka'],
@@ -10,12 +11,38 @@ const GROUPS: Record<string, [string, string, string, string]> = {
   D: ['England', 'Pakistan', 'Scotland', 'South Africa'],
 };
 
-const teams: Team[] = Object.entries(GROUPS).flatMap(([group, names]) =>
-  names.map((name) => ({ name, group })),
-);
+const FIRST = [
+  'Adam',
+  'Bilal',
+  'Chris',
+  'Dev',
+  'Eli',
+  'Faraz',
+  'Gus',
+  'Hari',
+  'Imran',
+  'Jay',
+  'Kit',
+];
+const LAST = [
+  'Cover',
+  'Point',
+  'Slip',
+  'Gully',
+  'Midwicket',
+  'Longon',
+  'Keeper',
+  'Yorker',
+  'Googly',
+  'Bouncer',
+  'Doosra',
+];
+/** Invented players, named after fielding positions and deliveries so nobody mistakes them. */
+const squadOf = (team: number) =>
+  FIRST.map((first, i) => `${first} ${LAST[(i + team) % LAST.length]}`);
 
 /** Six balls that add up to `runs`, with the wicket on the last ball that has no runs. */
-function over(runs: number, wicket: boolean): InningsEvent[] {
+function over(runs: number, wicket: boolean): BallEvent[] {
   let left = runs;
   const scores = Array.from({ length: BALLS_PER_OVER }, (_, i) => {
     const ballsLeft = BALLS_PER_OVER - i;
@@ -35,7 +62,29 @@ const total = (runs: number, wickets: number, overs: string): InningsEvent[] => 
   { type: 'set', runs, wickets, balls: parseOvers(overs) },
 ];
 
-type Sample = Partial<Omit<MatchRecord, 'updatedAt'>> & { secondsAgo?: number };
+/** Puts names to the balls: batters in order, five bowlers taking turns. */
+function named(balls: BallEvent[], batting: string[], bowling: string[]): BallEvent[] {
+  let [striker = '', partner = ''] = batting;
+  let next = 2;
+  return balls.map((ball, i) => {
+    const bowler = bowling[6 + (Math.floor(i / BALLS_PER_OVER) % 5)];
+    const event = { ...ball, batter: striker, bowler, ...(ball.wicket && { howOut: 'caught' }) };
+    if (ball.wicket) striker = batting[next++] ?? '';
+    const overEnds = (i + 1) % BALLS_PER_OVER === 0;
+    if ((ball.runs % 2 === 1) !== overEnds) [striker, partner] = [partner, striker];
+    return event;
+  });
+}
+
+type Sample = {
+  /** In batting order. */
+  innings?: { team: string; balls?: BallEvent[]; events?: InningsEvent[] }[];
+  streams?: Record<string, string>;
+  enteredAfter?: boolean;
+  confirmed?: boolean;
+  noResult?: boolean;
+  superOverWinner?: string;
+};
 const result = (a: string, first: InningsEvent[], b: string, second: InningsEvent[]): Sample => ({
   innings: [
     { team: a, events: first },
@@ -53,14 +102,14 @@ const SAMPLES: Record<string, Sample> = {
     innings: [
       {
         team: 'West Indies',
-        events: innings(
+        balls: innings(
           [8, 5, 11, 7, 9, 4, 6, 12, 8, 10, 3, 9, 7, 11, 6, 14, 8, 12, 9, 5],
           [2, 6, 7, 11, 15, 20],
         ),
       },
       {
         team: 'USA',
-        events: [
+        balls: [
           ...innings([6, 9, 12, 4, 11, 8, 7, 15, 5, 9, 10, 6, 11], [4, 7, 9]),
           { type: 'ball', runs: 1 },
           { type: 'ball', runs: 4 },
@@ -70,17 +119,14 @@ const SAMPLES: Record<string, Sample> = {
       },
     ],
     streams: { USA: STREAM, 'West Indies': STREAM },
-    secondsAgo: 12,
   },
   'India v Netherlands': {
-    innings: [{ team: 'India', events: innings([7, 11, 9, 4, 13], [4]) }],
+    innings: [{ team: 'India', balls: innings([7, 11, 9, 4, 13], [4]) }],
     streams: { India: STREAM },
-    secondsAgo: 540,
   },
   'Pakistan v Scotland': {
     innings: [{ team: 'Scotland', events: total(151, 8, '20') }],
     streams: { Pakistan: STREAM },
-    secondsAgo: 95,
   },
   'Australia v Ireland': result(
     'Australia',
@@ -107,31 +153,58 @@ const fixtures = Object.entries(GROUPS).flatMap(([group, [a, b, c, d]]) =>
       [a, d],
       [b, c],
     ] as [string, string][]
-  ).map((pair) => ({ group, teams: pair })),
+  ).map((teams) => ({ group, teams })),
 );
 
-function records(): MatchRecord[] {
-  return fixtures.map(({ group, teams: pair }, i) => {
-    const { secondsAgo, ...sample } = SAMPLES[pair.join(' v ')] ?? {};
-    return {
-      id: String(i + 1),
-      group,
-      teams: pair,
-      overs: 20,
-      innings: [],
-      streams: {},
-      ...sample,
-      updatedAt:
-        secondsAgo === undefined
-          ? undefined
-          : new Date(Date.now() - secondsAgo * 1000).toISOString(),
-    };
-  });
-}
+/** Fills an empty database with the sample matches and marks it as sample data. */
+export async function seedSample(db: Database) {
+  const store = createStore(db);
+  const author = { sourceId: null, name: 'Sample data' };
+  await db.prepare("INSERT INTO settings (key, value) VALUES ('sample', '1')").run();
+  for (const [group, names] of Object.entries(GROUPS)) {
+    for (const [i, name] of names.entries()) {
+      await store.saveTeam(null, { name, group, squad: squadOf(i) });
+    }
+  }
+  const teams = new Map((await store.teams()).map((team) => [team.name, team]));
 
-export const sampleStore: MatchStore = {
-  sample: true,
-  teams: async () => teams,
-  matches: async () => records(),
-  match: async (id) => records().find((record) => record.id === id),
-};
+  for (const { group, teams: pair } of fixtures) {
+    const [a, b] = pair.map((name) => teams.get(name));
+    if (!a || !b) throw new Error('Unknown sample team');
+    const sample = SAMPLES[pair.join(' v ')] ?? {};
+    const { id } = await store.saveFixture(null, {
+      group,
+      teamA: a.id,
+      teamB: b.id,
+      overs: 20,
+      startsAt: null,
+      streamA: sample.streams?.[a.name] ?? null,
+      streamB: sample.streams?.[b.name] ?? null,
+    });
+    const side = (name: string): TeamSide => (name === a.name ? 'a' : 'b');
+    const innings = (sample.innings ?? []).map(({ team, balls, events }) => ({
+      team: side(team),
+      events:
+        events ??
+        named(balls ?? [], (team === a.name ? a : b).squad, (team === a.name ? b : a).squad),
+    }));
+    const changes: Change[] = sample.enteredAfter
+      ? [{ type: 'result', innings }]
+      : innings.flatMap(({ team, events }, i) =>
+          events.map(
+            (event): Change => ({
+              type: 'event',
+              innings: i === 0 ? 1 : 2,
+              team,
+              event,
+            }),
+          ),
+        );
+    if (sample.superOverWinner) {
+      changes.push({ type: 'super-over', winner: side(sample.superOverWinner) });
+    }
+    if (sample.noResult) changes.push({ type: 'no-result', value: true });
+    if (sample.confirmed) changes.push({ type: 'confirm', value: true });
+    if (changes.length) await store.change(Number(id), author, () => changes);
+  }
+}

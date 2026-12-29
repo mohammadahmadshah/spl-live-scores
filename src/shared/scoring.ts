@@ -14,12 +14,61 @@ export type BallEvent = {
   /** On a no-ball, whether `runs` came off the bat. Defaults to true. */
   offBat?: boolean;
   wicket?: boolean;
+  /** Player names. All optional, because a scorer may only tap runs. */
+  batter?: string;
+  bowler?: string;
+  /** Who was out, when it was not the batter facing. */
+  out?: string;
+  howOut?: string;
 };
 
-/** Sets the score directly: a late start, a correction, or scoring over by over. */
-export type SetEvent = { type: 'set'; runs: number; wickets: number; balls: number };
+/** A batter's figures as shown on the score bar. */
+export type BatterFigures = { name: string; runs: number; balls: number };
+/** A bowler's figures as shown on the score bar. `balls` counts legal deliveries. */
+export type BowlerFigures = { name: string; balls: number; runs: number; wickets: number };
 
-export type InningsEvent = BallEvent | SetEvent;
+/**
+ * The score at one moment: a reading of the score bar, a late start, a correction, or scoring over
+ * by over. Whatever the source could not see is left out.
+ */
+export type SetEvent = {
+  type: 'set';
+  runs: number;
+  wickets: number;
+  balls: number;
+  /** Deliveries so far in the current over. Ignored if they do not fit the score. */
+  over?: BallEvent[];
+  /** The batters at the crease. */
+  batters?: BatterFigures[];
+  bowler?: BowlerFigures;
+  /** Fixes an earlier mistake, so the difference in runs was not scored in this over. */
+  correction?: boolean;
+};
+
+/** The innings is over, though the last ball was not seen. */
+export type EndEvent = { type: 'end' };
+
+export type BattingEntry = {
+  name: string;
+  runs: number;
+  balls: number;
+  /** Null when not every ball was seen. */
+  fours: number | null;
+  sixes: number | null;
+  out: boolean;
+  howOut?: string;
+};
+export type BowlingEntry = BowlerFigures;
+
+/** A scorecard typed in by hand. Replaces whatever was worked out so far. */
+export type CardEvent = {
+  type: 'card';
+  batting: BattingEntry[];
+  bowling: BowlingEntry[];
+  complete: boolean;
+};
+
+export type InningsEvent = BallEvent | SetEvent | EndEvent | CardEvent;
 
 export type InningsRules = {
   overs: number;
@@ -33,12 +82,26 @@ export type InningsState = {
   /** Legal deliveries bowled. */
   balls: number;
   extras: number;
-  /** Deliveries in the current over, or the last one if it has just ended. Empty after a direct change. */
+  /** Deliveries in the current over, or the last one if it has just ended. Empty when not known. */
   thisOver: BallEvent[];
   end: 'all-out' | 'overs-complete' | 'target-reached' | null;
 };
 
 export class ScoringError extends Error {}
+
+/** Runs a delivery adds to the total, with any penalty. */
+export const ballRuns = (ball: BallEvent) => ball.runs + (isLegal(ball) ? 0 : 1);
+
+/** Whether the deliveries can be the current over at this score. */
+export function overFits(over: readonly BallEvent[], { runs, wickets, balls }: Total): boolean {
+  const legal = over.filter(isLegal).length;
+  const partial = balls % BALLS_PER_OVER;
+  return (
+    (legal === partial || (partial === 0 && legal === BALLS_PER_OVER && balls > 0)) &&
+    over.reduce((sum, ball) => sum + ballRuns(ball), 0) <= runs &&
+    over.filter((ball) => ball.wicket).length <= wickets
+  );
+}
 
 const isCount = (value: number) => Number.isInteger(value) && value >= 0;
 
@@ -83,9 +146,20 @@ export function applyEvent(
       wickets,
       balls,
       extras: Math.min(state.extras, runs),
-      thisOver: [],
+      thisOver: event.over && overFits(event.over, event) ? event.over : [],
       end: endOf({ runs, wickets, balls }, rules),
     };
+  }
+
+  if (event.type === 'card') return state;
+
+  if (event.type === 'end') {
+    if (state.end) return state;
+    // A side only stops short of its overs by being bowled out. The last ball is often not shown.
+    const allBalls = rules.overs * BALLS_PER_OVER;
+    return state.balls >= allBalls - 1
+      ? { ...state, balls: allBalls, end: 'overs-complete' }
+      : { ...state, wickets: MAX_WICKETS, end: 'all-out' };
   }
 
   if (state.end) throw new ScoringError('This innings has ended.');
