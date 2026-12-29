@@ -23,8 +23,8 @@ function heading(first: InningsView, second: InningsView | undefined) {
 
 /** Runs in each over, with the two innings side by side. Hidden when no over is known. */
 export function OverChart({ match }: { match: MatchView }) {
-  const [first, second] = match.innings;
-  if (!first || !match.innings.some((innings) => innings.overs.length > 0)) return null;
+  const [first, second] = match.innings.filter((innings) => innings.overs.length > 0);
+  if (!first) return null;
 
   const { title, detail } = heading(first, second);
   const most = Math.max(15, ...match.innings.flatMap((i) => i.overs.map((over) => over.runs)));

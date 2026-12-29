@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
+  ballsLeftInOver,
   finishedMatches,
   isStale,
   type MatchRecord,
@@ -70,6 +71,15 @@ describe('overs', () => {
     expect(at(...balls(0, 0, 0, 0, 0, 0), ball(0, { extra: 'wide' }))).toBe(2);
     expect(at(...balls(0, 0, 0, 0, 0, 0, 1))).toBe(2);
   });
+});
+
+test('balls left in the over', () => {
+  const left = (...events: InningsEvent[]) => ballsLeftInOver(summariseOvers(events, T20).state);
+  expect(left()).toBe(6);
+  expect(left(...balls(1, 1), ball(0, { extra: 'wide' }))).toBe(4);
+  expect(left(...balls(1, 1, 1, 1, 1, 1))).toBe(0);
+  expect(left(set(118, 4, '13.4'))).toBe(2);
+  expect(left(set(118, 4, '13.4'), ball(1))).toBe(1);
 });
 
 describe('a match from start to finish', () => {

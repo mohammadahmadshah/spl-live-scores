@@ -135,6 +135,12 @@ export const overNumber = ({ balls, thisOver }: Pick<InningsState, 'balls' | 'th
     ? balls / BALLS_PER_OVER
     : Math.floor(balls / BALLS_PER_OVER) + 1;
 
+/** Legal balls still to come in the over that `overNumber` names. */
+export const ballsLeftInOver = ({ balls, thisOver }: Pick<InningsState, 'balls' | 'thisOver'>) =>
+  balls % BALLS_PER_OVER === 0 && thisOver.some(isLegal)
+    ? 0
+    : BALLS_PER_OVER - (balls % BALLS_PER_OVER);
+
 function inningsView(
   { team, events }: MatchRecord['innings'][number],
   rules: InningsRules,
