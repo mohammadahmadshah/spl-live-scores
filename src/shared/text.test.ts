@@ -1,0 +1,87 @@
+import { expect, test } from 'vitest';
+import { type MatchRecord, matchView } from './match';
+import { type BallEvent, parseOvers } from './scoring';
+import { ageText, ballText, overText, scoreText, shareText, situationText } from './text';
+
+const ball = (runs: number, more: Partial<BallEvent> = {}): BallEvent => ({
+  type: 'ball',
+  runs,
+  ...more,
+});
+const total = (runs: number, wickets: number, overs: string) => [
+  { type: 'set' as const, runs, wickets, balls: parseOvers(overs) },
+];
+const match = (more: Partial<MatchRecord> = {}) =>
+  matchView({
+    id: '1',
+    group: 'C',
+    teams: ['Reds', 'Blues'],
+    overs: 20,
+    innings: [],
+    streams: {},
+    ...more,
+  });
+const innings = (runs: number, wickets: number, overs: string) => [
+  { team: 'Reds', events: total(164, 6, '20') },
+  { team: 'Blues', events: total(runs, wickets, overs) },
+];
+
+test('each kind of ball', () => {
+  expect(ballText(ball(0))).toBe('0');
+  expect(ballText(ball(4))).toBe('4');
+  expect(ballText(ball(0, { wicket: true }))).toBe('W');
+  expect(ballText(ball(1, { wicket: true }))).toBe('1W');
+  expect(ballText(ball(0, { extra: 'wide' }))).toBe('Wd');
+  expect(ballText(ball(1, { extra: 'wide' }))).toBe('2Wd');
+  expect(ballText(ball(0, { extra: 'wide', wicket: true }))).toBe('WdW');
+  expect(ballText(ball(4, { extra: 'no-ball' }))).toBe('5Nb');
+  expect(ballText(ball(1, { extra: 'leg-bye' }))).toBe('1Lb');
+});
+
+test('an over in words', () => {
+  expect(overText([ball(1), ball(4), ball(0, { wicket: true }), ball(0)])).toBe('5 runs, 1 wicket');
+  expect(overText([ball(0, { extra: 'wide' })])).toBe('1 run');
+});
+
+test('scores and ages', () => {
+  expect(scoreText({ runs: 105, wickets: 10 })).toBe('105 all out');
+  expect([2, 12, 60, 540, 7200, 90000].map(ageText)).toEqual([
+    'just now',
+    '12 seconds ago',
+    '1 minute ago',
+    '9 minutes ago',
+    '2 hours ago',
+    '1 day ago',
+  ]);
+});
+
+test('where the match stands', () => {
+  const first = { innings: innings(0, 0, '0').slice(0, 1) };
+  expect(situationText(match())).toBeNull();
+  expect(situationText(match(first))).toBe('Blues need 165 to win, at 8.25 an over');
+  expect(situationText(match({ innings: innings(118, 4, '13.4') }))).toBe(
+    'Blues need 47 runs from 38 balls',
+  );
+  expect(situationText(match({ innings: innings(164, 4, '19.5') }))).toBe(
+    'Blues need 1 run from 1 ball',
+  );
+  expect(situationText(match({ innings: innings(165, 7, '19.5') }))).toBe('Blues won by 3 wickets');
+  expect(situationText(match({ innings: innings(163, 7, '20') }))).toBe('Reds won by 1 run');
+  const level = { innings: innings(164, 7, '20') };
+  expect(situationText(match(level))).toBe('Scores level. Super over to come.');
+  expect(situationText(match({ ...level, superOverWinner: 'Blues' }))).toBe(
+    'Blues won the super over',
+  );
+  expect(situationText(match({ noResult: true }))).toBe('No result');
+});
+
+test('link previews', () => {
+  expect(shareText(match())).toEqual({
+    title: 'Reds v Blues',
+    description: 'Group C: Reds v Blues',
+  });
+  expect(shareText(match({ innings: innings(118, 4, '13.4') }))).toEqual({
+    title: 'Reds 164/6 (20.0), Blues 118/4 (13.4)',
+    description: 'Group C: Reds v Blues. Blues need 47 runs from 38 balls',
+  });
+});

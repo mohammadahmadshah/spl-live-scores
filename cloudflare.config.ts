@@ -1,4 +1,4 @@
-import { defineConfig } from 'cf/config';
+import { bindings, defineConfig } from 'cf/config';
 
 export default defineConfig({
   worker: {
@@ -7,7 +7,9 @@ export default defineConfig({
     entrypoint: 'src/worker/index.ts',
     assets: {
       notFoundHandling: 'single-page-application',
-      runWorkerFirst: ['/api/*'],
+      // Match pages go through the Worker so a shared link carries the score.
+      runWorkerFirst: ['/api/*', '/match/*'],
     },
+    env: { ASSETS: bindings.assets() },
   },
 });

@@ -1,0 +1,42 @@
+import type { ReactNode } from 'react';
+
+export function SiteBar() {
+  return (
+    <nav className="bar" aria-label="Main">
+      <a className="brand" href="/">
+        SPL Live
+      </a>
+    </nav>
+  );
+}
+
+export function SampleNotice() {
+  return <p className="notice">Sample data. None of these matches or scores are real.</p>;
+}
+
+export function Footer() {
+  return (
+    <footer className="footer">
+      <p>
+        SPL Live is in beta. Scores may be late or wrong. Results and standings are decided on
+        splgaming.com, and nothing here can be used in a dispute.
+      </p>
+    </footer>
+  );
+}
+
+/** A page with nothing to show yet: loading, missing or offline. */
+export function MessagePage({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <>
+      <header className="plain-header">
+        <SiteBar />
+      </header>
+      <main className="message">
+        <h1>{title}</h1>
+        {children}
+      </main>
+      <Footer />
+    </>
+  );
+}
