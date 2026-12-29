@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { HomePage } from './HomePage';
 import { MatchPage } from './MatchPage';
 import { MessagePage } from './Page';
+import { StatsPage } from './StatsPage';
 import { TablesPage } from './TablesPage';
 
 // Most visitors never need it, so it is not part of what they download.
@@ -23,7 +24,8 @@ function App() {
     );
   }
   if (window.location.pathname === '/') return <HomePage />;
-  if (/^\/table\/?$/.test(window.location.pathname)) return <TablesPage />;
+  if (section === 'table') return <TablesPage />;
+  if (section === 'stats') return <StatsPage />;
   return (
     <MessagePage title="This page does not exist">
       <a href="/">See all matches</a>

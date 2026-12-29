@@ -128,13 +128,48 @@ const SAMPLES: Record<string, Sample> = {
     innings: [{ team: 'Scotland', events: total(151, 8, '20') }],
     streams: { Pakistan: STREAM },
   },
-  'Australia v Ireland': result(
-    'Australia',
-    total(188, 5, '20'),
-    'Ireland',
-    total(141, 10, '17.2'),
-  ),
-  'Namibia v Sri Lanka': result('Namibia', total(129, 9, '20'), 'Sri Lanka', total(132, 4, '16.1')),
+  'Australia v Ireland': {
+    innings: [
+      {
+        team: 'Australia',
+        balls: innings(
+          [9, 7, 12, 8, 6, 11, 10, 5, 9, 13, 8, 7, 12, 10, 6, 14, 9, 11, 10, 11],
+          [2, 5, 8, 12, 15],
+        ),
+      },
+      {
+        team: 'Ireland',
+        balls: [
+          ...innings(
+            [8, 6, 10, 7, 9, 5, 12, 6, 8, 11, 7, 9, 6, 10, 8, 7, 10],
+            [2, 4, 6, 8, 11, 13, 14, 16, 17],
+          ),
+          { type: 'ball', runs: 2 },
+          { type: 'ball', runs: 0, wicket: true },
+        ],
+      },
+    ],
+    confirmed: true,
+  },
+  'Namibia v Sri Lanka': {
+    innings: [
+      {
+        team: 'Namibia',
+        balls: innings(
+          [6, 5, 8, 7, 4, 9, 6, 7, 5, 8, 6, 7, 5, 8, 6, 9, 7, 5, 6, 5],
+          [2, 4, 5, 9, 11, 13, 15, 18, 19],
+        ),
+      },
+      {
+        team: 'Sri Lanka',
+        balls: [
+          ...innings([9, 7, 8, 10, 6, 8, 9, 7, 8, 6, 9, 8, 7, 10, 8, 8], [2, 5, 8, 13]),
+          { type: 'ball', runs: 4 },
+        ],
+      },
+    ],
+    confirmed: true,
+  },
   'Afghanistan v New Zealand': {
     ...result('New Zealand', total(156, 7, '20'), 'Afghanistan', total(156, 8, '20')),
     superOverWinner: 'Afghanistan',
