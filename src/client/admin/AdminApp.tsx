@@ -1,9 +1,9 @@
 import './admin.css';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import type { AdminOverview } from '../../shared/updates';
+import { Field, Form } from '../form';
 import { MessagePage, SampleNotice } from '../Page';
 import { RequestError, request } from '../request';
-import { Field, Form } from './form';
 import { MatchAdmin } from './MatchAdmin';
 import { MatchesAdmin } from './MatchesAdmin';
 import { ScorersAdmin } from './ScorersAdmin';
@@ -97,28 +97,26 @@ function SignIn({ onDone }: { onDone: () => Promise<void> }) {
   const [password, setPassword] = useState('');
   return (
     <MessagePage title="Admin">
-      <div className="sign-in">
-        <Form
-          submit="Sign in"
-          onSubmit={async () => {
-            await request('POST', '/api/admin/login', { password });
-            await onDone();
-          }}
-        >
-          <Field label="Password">
-            {(id) => (
-              <input
-                id={id}
-                type="password"
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-              />
-            )}
-          </Field>
-        </Form>
-      </div>
+      <Form
+        submit="Sign in"
+        onSubmit={async () => {
+          await request('POST', '/api/admin/login', { password });
+          await onDone();
+        }}
+      >
+        <Field label="Password">
+          {(id) => (
+            <input
+              id={id}
+              type="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+            />
+          )}
+        </Field>
+      </Form>
     </MessagePage>
   );
 }

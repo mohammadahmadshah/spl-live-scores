@@ -118,48 +118,6 @@
   margin-bottom: 14px;
 }
 
-.form {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 16px;
-}
-
-.form > :not(button) {
-  width: 100%;
-}
-
-.sign-in {
-  max-width: 320px;
-}
-
-.two,
-.three {
-  display: grid;
-  gap: 12px;
-}
-
-.two {
-  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
-}
-
-.three {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-}
-
-.field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.field label,
-.admin legend {
-  font-size: 14px;
-  font-weight: 600;
-}
-
 .admin legend {
   padding: 0;
   margin-bottom: 6px;
@@ -171,25 +129,6 @@
   margin: 0;
   padding: 0;
   border: 0;
-}
-
-.field input,
-.field select,
-.field textarea,
-.new-link input {
-  width: 100%;
-  min-height: 46px;
-  padding: 8px 10px;
-  border: 1px solid #8a94a6;
-  border-radius: 3px;
-  background: #fff;
-  color: var(--ink);
-  font: inherit;
-}
-
-.field select:disabled {
-  background: var(--ground);
-  color: var(--quiet);
 }
 
 .new-link {
@@ -208,4 +147,13 @@
   gap: 2px 16px;
   padding: 9px 0;
   border-top: 1px solid var(--line);
+}
+
+.new-link input {
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 10px;
+  border: 1px solid #8a94a6;
+  border-radius: 3px;
+  font: inherit;
 }

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { SourceView } from '../../shared/updates';
+import { Field, Form, Problem, useAction } from '../form';
 import { request } from '../request';
-import { Field, Form, Problem, useAction } from './form';
 
 type Props = { sources: SourceView[]; onChange: () => Promise<void> };
 type Added = { source: SourceView; token: string };

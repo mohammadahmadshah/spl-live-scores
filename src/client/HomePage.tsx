@@ -100,6 +100,9 @@ export function HomePage() {
           )}
         </section>
       </main>
+      <p className="help">
+        Watching a match? <a href="/score">Help with the scores</a>
+      </p>
       <Footer />
     </>
   );

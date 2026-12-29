@@ -1,0 +1,110 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { MatchResponse } from '../../shared/api';
+import {
+  applyEvent,
+  emptyInnings,
+  type InningsEvent,
+  type InningsState,
+} from '../../shared/scoring';
+import type { ScoreUpdate, ScoringResponse } from '../../shared/updates';
+import { listen } from '../liveConnection';
+import { RequestError, request } from '../request';
+
+type Waiting = Omit<ScoreUpdate, 'requestId'> & { requestId: string };
+
+const RETRY = 3000;
+
+/** Loads a match for scoring and sends each tap in order, trying again until it arrives. */
+export function useScoring(id: string, token: string | undefined) {
+  const [data, setData] = useState<ScoringResponse | null>(null);
+  const [failure, setFailure] = useState<RequestError | null>(null);
+  const [refused, setRefused] = useState<string | null>(null);
+  const [waiting, setWaiting] = useState<Waiting[]>([]);
+  const [offline, setOffline] = useState(false);
+  const queue = useRef<Waiting[]>([]);
+  const sending = useRef(false);
+
+  const reload = useCallback(async () => {
+    try {
+      setData(await request<ScoringResponse>('GET', `/api/scoring/${id}`, undefined, token));
+      setFailure(null);
+    } catch (error) {
+      if (error instanceof RequestError) setFailure(error);
+      else throw error;
+    }
+  }, [id, token]);
+
+  useEffect(() => {
+    void reload();
+    return listen(id, {
+      onMatch: (match) => {
+        // While taps are on their way, the answers to them bring the newest score.
+        if (queue.current.length === 0) setData((old) => old && { ...old, match });
+      },
+      onStatus: (connected) => {
+        if (connected && queue.current.length === 0) void reload();
+      },
+    });
+  }, [id, reload]);
+
+  const flush = useCallback(async () => {
+    if (sending.current) return;
+    sending.current = true;
+    while (queue.current[0]) {
+      const [next] = queue.current;
+      try {
+        const { match } = await request<MatchResponse>(
+          'POST',
+          `/api/matches/${id}/scores`,
+          next,
+          token,
+        );
+        queue.current = queue.current.slice(1);
+        setOffline(false);
+        setData((old) => old && { ...old, match, scoredBy: { name: 'You', you: true } });
+      } catch (error) {
+        const status = error instanceof RequestError ? error.status : 0;
+        if (status === 0 || status >= 500) {
+          // The same request id goes out again, so it cannot count twice.
+          setOffline(true);
+          await new Promise((done) => setTimeout(done, RETRY));
+          continue;
+        }
+        // Refused. What came after it was tapped on top of a score that does not exist.
+        queue.current = [];
+        setRefused((error as Error).message);
+        await reload();
+      }
+      setWaiting(queue.current);
+    }
+    sending.current = false;
+  }, [id, token, reload]);
+
+  const send = useCallback(
+    (update: Omit<ScoreUpdate, 'requestId'>) => {
+      setRefused(null);
+      queue.current = [...queue.current, { ...update, requestId: crypto.randomUUID() }];
+      setWaiting(queue.current);
+      void flush();
+    },
+    [flush],
+  );
+
+  return { data, failure, refused, waiting, offline, send };
+}
+
+/** The score with the taps that have not arrived yet already counted. */
+export function withWaiting(
+  saved: InningsState | undefined,
+  waiting: readonly Pick<ScoreUpdate, 'event'>[],
+  rules: { overs: number; target?: number },
+): InningsState {
+  return waiting.reduce<InningsState>((state, { event }) => {
+    if (event.type === 'undo') return state;
+    try {
+      return applyEvent(state, event as InningsEvent, rules);
+    } catch {
+      return state;
+    }
+  }, saved ?? emptyInnings());
+}
