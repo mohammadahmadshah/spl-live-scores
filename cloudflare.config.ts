@@ -10,6 +10,9 @@ export default defineConfig({
       // Match pages go through the Worker so a shared link carries the score.
       runWorkerFirst: ['/api/*', '/match/*'],
     },
-    env: { ASSETS: bindings.assets() },
+    env: {
+      ASSETS: bindings.assets(),
+      DB: bindings.d1({ name: 'spl-live-scores' }),
+    },
   },
 });

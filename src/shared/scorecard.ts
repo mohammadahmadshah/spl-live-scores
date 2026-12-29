@@ -1,0 +1,153 @@
+import { playerKey } from './players';
+import {
+  applyEvent,
+  BALLS_PER_OVER,
+  type BallEvent,
+  type BattingEntry,
+  type BowlingEntry,
+  ballRuns,
+  emptyInnings,
+  type InningsEvent,
+  type InningsRules,
+  type InningsState,
+  isLegal,
+  overFits,
+  type SetEvent,
+} from './scoring';
+
+export type Scorecard = {
+  batting: BattingEntry[];
+  bowling: BowlingEntry[];
+  /** Total minus the batters' runs. Null while the card is incomplete. */
+  extras: number | null;
+  /** Every batter and every ball is accounted for. */
+  complete: boolean;
+};
+
+const newBatter = (name: string): BattingEntry => ({
+  name,
+  runs: 0,
+  balls: 0,
+  fours: 0,
+  sixes: 0,
+  out: false,
+});
+
+const add = (value: number | null, more: number) => (value === null ? null : value + more);
+
+/** Works out the batting and bowling cards from whatever the events say about the players. */
+export function scorecard(events: readonly InningsEvent[], rules: InningsRules): Scorecard {
+  let state = emptyInnings();
+  let batting = new Map<string, BattingEntry>();
+  let bowling = new Map<string, BowlingEntry>();
+  let atCrease: string[] = [];
+  let lastBowler: { key: string; at: InningsState } | null = null;
+  let unnamed = false;
+  let typedIn: boolean | null = null;
+
+  const batter = (name: string) => {
+    const key = playerKey(name);
+    const entry = batting.get(key) ?? newBatter(name);
+    batting.set(key, entry);
+    return entry;
+  };
+  const bowler = (name: string) => {
+    const key = playerKey(name);
+    const entry = bowling.get(key) ?? { name, balls: 0, runs: 0, wickets: 0 };
+    bowling.set(key, entry);
+    return entry;
+  };
+
+  function onBall(event: BallEvent) {
+    if (!event.batter || !event.bowler) unnamed = true;
+    const bye = event.extra === 'bye' || event.extra === 'leg-bye';
+    const offBat = !event.extra || (event.extra === 'no-ball' && event.offBat !== false);
+    if (event.batter) {
+      const entry = batter(event.batter);
+      if (event.extra !== 'wide') entry.balls++;
+      if (offBat) {
+        entry.runs += event.runs;
+        if (event.runs === 4) entry.fours = add(entry.fours, 1);
+        if (event.runs === 6) entry.sixes = add(entry.sixes, 1);
+      }
+    }
+    if (event.bowler) {
+      const entry = bowler(event.bowler);
+      if (isLegal(event)) entry.balls++;
+      if (!bye) entry.runs += event.extra === 'no-ball' && !offBat ? 1 : ballRuns(event);
+      if (event.wicket && event.howOut !== 'run out') entry.wickets++;
+    }
+    const out = event.wicket && (event.out ?? event.batter);
+    if (out) Object.assign(batter(out), { out: true, howOut: event.howOut });
+  }
+
+  function onReading(event: SetEvent, before: InningsState) {
+    if (event.batters) {
+      const keys = event.batters.map(({ name }) => playerKey(name));
+      for (const key of atCrease) {
+        const gone = batting.get(key);
+        if (gone && !keys.includes(key) && event.wickets > before.wickets) gone.out = true;
+      }
+      atCrease = keys;
+      for (const { name, runs, balls } of event.batters) {
+        const entry = batter(name);
+        const scored = runs - entry.runs;
+        const faced = balls - entry.balls;
+        // A boundary is only certain when a single ball separates two readings.
+        const oneBall = faced >= 0 && faced <= 1;
+        if (scored < 0 || faced < 0 || (!oneBall && scored >= 4)) {
+          entry.fours = null;
+          entry.sixes = null;
+        } else if (oneBall && scored === 4) entry.fours = add(entry.fours, 1);
+        else if (oneBall && scored === 6) entry.sixes = add(entry.sixes, 1);
+        Object.assign(entry, { runs, balls, out: false });
+      }
+    }
+    if (!event.bowler) return;
+    const key = playerKey(event.bowler.name);
+    if (lastBowler && lastBowler.key !== key) finishOver(lastBowler, event);
+    Object.assign(bowler(event.bowler.name), event.bowler, {
+      name: bowler(event.bowler.name).name,
+    });
+    lastBowler = { key, at: state };
+  }
+
+  /** The bar moves on before showing the last ball, so the bowler's figures stop one ball short. */
+  function finishOver({ key, at }: { key: string; at: InningsState }, event: SetEvent) {
+    const entry = bowling.get(key);
+    if (!entry || entry.balls % BALLS_PER_OVER !== BALLS_PER_OVER - 1) return;
+    const over = event.over && overFits(event.over, event) ? event.over : [];
+    if (event.balls - over.filter(isLegal).length !== at.balls + 1) return;
+    entry.balls++;
+    entry.runs += event.runs - over.reduce((sum, ball) => sum + ballRuns(ball), 0) - at.runs;
+    entry.wickets += event.wickets - over.filter((ball) => ball.wicket).length - at.wickets;
+  }
+
+  for (const event of events) {
+    const before = state;
+    state = applyEvent(state, event, rules);
+    if (event.type === 'card') {
+      batting = new Map(event.batting.map((entry) => [playerKey(entry.name), { ...entry }]));
+      bowling = new Map(event.bowling.map((entry) => [playerKey(entry.name), { ...entry }]));
+      typedIn = event.complete;
+      continue;
+    }
+    if (event.type !== 'end') typedIn = null;
+    if (event.type === 'ball') onBall(event);
+    if (event.type === 'set') onReading(event, before);
+  }
+
+  const cards = { batting: [...batting.values()], bowling: [...bowling.values()] };
+  const sum = (list: number[]) => list.reduce((total, value) => total + value, 0);
+  const batted = sum(cards.batting.map((entry) => entry.runs));
+  const complete =
+    typedIn ??
+    (state.end !== null &&
+      !unnamed &&
+      // A batter who never faced a ball may not have been named.
+      cards.batting.length <= Math.min(state.wickets + 2, 11) &&
+      cards.batting.filter((entry) => entry.out).length === state.wickets &&
+      sum(cards.bowling.map((entry) => entry.balls)) === state.balls &&
+      batted <= state.runs);
+  return { ...cards, complete, extras: complete ? state.runs - batted : null };
+}

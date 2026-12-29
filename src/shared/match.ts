@@ -1,7 +1,10 @@
+import { nameFinder } from './players';
+import { type Scorecard, scorecard } from './scorecard';
 import {
   applyEvent,
   BALLS_PER_OVER,
   type BallEvent,
+  ballRuns,
   chase,
   emptyInnings,
   type InningsEvent,
@@ -9,6 +12,7 @@ import {
   type InningsState,
   isLegal,
   matchResult,
+  overFits,
   type Result,
   runRate,
   type Side,
@@ -25,6 +29,8 @@ export type MatchRecord = {
   innings: { team: string; events: InningsEvent[] }[];
   /** Stream links by team. Usually each side streams its own batting. */
   streams: Record<string, string>;
+  /** Full names, in the order of `teams`. */
+  squads?: [string[], string[]];
   superOverWinner?: string;
   noResult?: boolean;
   /** An admin has checked the result. Only then does it count in the table. */
@@ -52,6 +58,8 @@ export type InningsView = InningsState & {
   runRate: number | null;
   /** Finished overs whose runs are known. Overs before a late start or a correction are missing. */
   overs: OverSummary[];
+  /** Left out of lists of matches. */
+  card: Scorecard | null;
 };
 
 export type MatchStatus = 'upcoming' | 'live' | 'innings-break' | 'super-over' | 'finished';
@@ -71,63 +79,135 @@ export type MatchView = {
   confirmed: boolean;
   enteredAfter: boolean;
   startsAt: string | null;
+  /** ISO time of the last score change. */
+  updatedAt: string | null;
   /** Measured on the server, so a wrong clock on a phone does not matter. */
   secondsSinceUpdate: number | null;
 };
 
+const secondsSince = (time: string | null | undefined, now: Date) =>
+  time ? Math.max(0, Math.round((now.getTime() - Date.parse(time)) / 1000)) : null;
+
+/** A stored view with its age brought up to date. */
+export const withAge = (view: MatchView, now: Date = new Date()): MatchView => ({
+  ...view,
+  secondsSinceUpdate: secondsSince(view.updatedAt, now),
+});
+
+/** Just the scores, for lists and tables. */
+export const summaryOf = (view: MatchView): MatchView => ({
+  ...view,
+  innings: view.innings.map((innings) => ({ ...innings, overs: [], thisOver: [], card: null })),
+});
+
 export class MatchError extends Error {}
+
+/**
+ * The last ball of an over is often missing: the score bar moves on to the next over before showing
+ * it. If only that ball is missing, the change in the score says what it was.
+ */
+function completeOver(seen: BallEvent[] | null, runs: number, wickets: number): BallEvent[] | null {
+  if (!seen) return null;
+  const missing = BALLS_PER_OVER - seen.filter(isLegal).length;
+  const left = {
+    runs: runs - seen.reduce((sum, ball) => sum + ballRuns(ball), 0),
+    wickets: wickets - seen.filter((ball) => ball.wicket).length,
+  };
+  if (missing === 0) return left.runs === 0 && left.wickets === 0 ? seen : null;
+  if (missing > 1 || left.runs < 0 || left.runs > 6 || left.wickets < 0 || left.wickets > 1) {
+    return null;
+  }
+  return [
+    ...seen,
+    { type: 'ball', runs: left.runs, ...(left.wickets === 1 && { wicket: true as const }) },
+  ];
+}
 
 /** Splits an innings into finished overs, leaving out any whose runs cannot be known. */
 export function summariseOvers(events: readonly InningsEvent[], rules: InningsRules) {
   let state = emptyInnings();
   let overs: OverSummary[] = [];
-  /** The score when the current over began, or null when that is not known. */
-  let start: InningsState | null = state;
+  /** The over in progress. `start` is null when the score at its start is not known. */
+  let current = { index: 0, start: { runs: 0, wickets: 0 } as Score | null, seen: [] as Seen };
+
+  const finish = (end: Score, seen: Seen) => {
+    const { start, index } = current;
+    if (!start) return;
+    const runs = end.runs - start.runs;
+    const wickets = end.wickets - start.wickets;
+    if (runs < 0 || wickets < 0) return;
+    overs.push({
+      number: index + 1,
+      runs,
+      wickets,
+      balls: completeOver(seen, runs, wickets),
+      total: { runs: end.runs, wickets: end.wickets },
+    });
+  };
 
   for (const event of events) {
+    if (event.type === 'card') continue;
     const before = state;
     state = applyEvent(state, event, rules);
-    const atBoundary = state.balls % BALLS_PER_OVER === 0;
-    const finishOver = (balls: BallEvent[] | null, from: InningsState) =>
-      overs.push({
-        number: state.balls / BALLS_PER_OVER,
-        runs: state.runs - from.runs,
-        wickets: state.wickets - from.wickets,
-        balls,
-        total: { runs: state.runs, wickets: state.wickets },
-      });
+    const index = Math.floor(state.balls / BALLS_PER_OVER);
 
     if (event.type === 'ball') {
-      if (atBoundary && state.balls > before.balls) {
-        if (start) finishOver(state.thisOver, start);
-        start = state;
+      const seen = current.seen && [...current.seen, event];
+      if (index > current.index) {
+        finish(state, seen);
+        current = { index, start: state, seen: [] };
+      } else {
+        current = { ...current, seen };
       }
       continue;
     }
+    if (event.type === 'end') {
+      if (index > current.index) finish(state, current.seen);
+      continue;
+    }
 
-    const completed = Math.floor(state.balls / BALLS_PER_OVER);
-    const isNextOver =
-      start !== null &&
-      atBoundary &&
-      state.balls === start.balls + BALLS_PER_OVER &&
-      state.runs >= start.runs &&
-      state.wickets >= start.wickets;
-    if (isNextOver && start) {
-      finishOver(null, start);
-    } else {
-      // A correction. Drop overs that no longer agree with the score.
+    const partial = state.balls % BALLS_PER_OVER;
+    const known = event.over && overFits(event.over, event) ? event.over : null;
+    // At the end of an over the source may still show it in full, or already show the next one.
+    const justEnded = partial === 0 && known !== null && known.length > 0;
+    const inOver = justEnded || !known ? [] : known;
+    let start: Score | null = null;
+    if (partial === 0) start = state;
+    else if (known) {
+      start = {
+        runs: state.runs - known.reduce((sum, ball) => sum + ballRuns(ball), 0),
+        wickets: state.wickets - known.filter((ball) => ball.wicket).length,
+      };
+    }
+
+    const forward =
+      !event.correction &&
+      state.balls >= before.balls &&
+      state.runs >= before.runs &&
+      state.wickets >= before.wickets;
+    if (forward && index === current.index + 1 && start) {
+      finish(start, justEnded ? known : current.seen);
+    } else if (forward && index === current.index) {
+      start ??= current.start;
+    } else if (!forward) {
+      // Drop overs that no longer agree with the score.
+      const limit = start ?? state;
       overs = overs.filter(
         ({ number, total }) =>
-          number <= completed &&
-          total.runs <= state.runs &&
-          total.wickets <= state.wickets &&
-          (number < completed || !atBoundary || total.runs === state.runs),
+          number <= index &&
+          total.runs <= limit.runs &&
+          total.wickets <= limit.wickets &&
+          (number < index || !start || total.runs === start.runs),
       );
     }
-    start = atBoundary ? state : null;
+    const seen = known || partial === 0 ? inOver : null;
+    current = { index, start, seen };
   }
   return { state, overs };
 }
+
+type Score = { runs: number; wickets: number };
+type Seen = BallEvent[] | null;
 
 /** The number of the over that `thisOver` belongs to. */
 export const overNumber = ({ balls, thisOver }: Pick<InningsState, 'balls' | 'thisOver'>) =>
@@ -144,9 +224,25 @@ export const ballsLeftInOver = ({ balls, thisOver }: Pick<InningsState, 'balls' 
 function inningsView(
   { team, events }: MatchRecord['innings'][number],
   rules: InningsRules,
+  squads: { batting: string[]; bowling: string[] },
 ): InningsView {
   const { state, overs } = summariseOvers(events, rules);
-  return { ...state, team, overs, runRate: runRate(state.runs, state.balls) };
+  const card = scorecard(events, rules);
+  const named = <T extends { name: string }>(entries: T[], squad: string[]) => {
+    const find = nameFinder(squad);
+    return entries.map((entry) => ({ ...entry, name: find(entry.name) }));
+  };
+  return {
+    ...state,
+    team,
+    overs,
+    runRate: runRate(state.runs, state.balls),
+    card: {
+      ...card,
+      batting: named(card.batting, squads.batting),
+      bowling: named(card.bowling, squads.bowling),
+    },
+  };
 }
 
 export function matchView(record: MatchRecord, now: Date = new Date()): MatchView {
@@ -160,11 +256,17 @@ export function matchView(record: MatchRecord, now: Date = new Date()): MatchVie
   }
   if (first && first.team === second?.team) throw new MatchError(`${first.team} cannot bat twice.`);
 
-  const a = first && inningsView(first, { overs: record.overs });
+  const squadsFor = (team: string) => {
+    const [own = [], other = []] = record.squads ?? [];
+    return team === record.teams[0]
+      ? { batting: own, bowling: other }
+      : { batting: other, bowling: own };
+  };
+  const a = first && inningsView(first, { overs: record.overs }, squadsFor(first.team));
   const target = a?.end ? a.runs + 1 : null;
   if (second && target === null) throw new MatchError('The first innings has not ended.');
   const chaseRules = { overs: record.overs, target: target ?? undefined };
-  const b = second && inningsView(second, chaseRules);
+  const b = second && inningsView(second, chaseRules, squadsFor(second.team));
 
   let result: MatchView['result'] = null;
   if (a && b?.end && !record.noResult) {
@@ -198,9 +300,8 @@ export function matchView(record: MatchRecord, now: Date = new Date()): MatchVie
     confirmed: record.confirmed ?? false,
     enteredAfter: record.enteredAfter ?? false,
     startsAt: record.startsAt ?? null,
-    secondsSinceUpdate: record.updatedAt
-      ? Math.max(0, Math.round((now.getTime() - Date.parse(record.updatedAt)) / 1000))
-      : null,
+    updatedAt: record.updatedAt ?? null,
+    secondsSinceUpdate: secondsSince(record.updatedAt, now),
   };
 }
 

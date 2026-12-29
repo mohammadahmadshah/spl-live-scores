@@ -1,12 +1,18 @@
-import { expect, test } from 'vitest';
+import { beforeAll, expect, test } from 'vitest';
 import type { MatchesResponse, MatchResponse, TablesResponse } from '../shared/api';
 import { createApp } from './app';
 import { withPreview } from './preview';
-import { sampleStore } from './sample';
+import { seedSample } from './sample';
+import { testDatabase } from './testing';
 
-const app = createApp(sampleStore);
+const app = createApp();
+const DB = testDatabase();
+const page = '<head><title>SPL Live</title><meta name="description" content="x" /></head>';
+const env = { DB, ASSETS: { fetch: async () => new Response(page) } };
+beforeAll(() => seedSample(DB));
+
 const get = async <T>(path: string) => {
-  const response = await app.request(path);
+  const response = await app.request(path, {}, env);
   return { status: response.status, body: (await response.json()) as T };
 };
 
@@ -17,6 +23,7 @@ test('health check answers', async () => {
 test('unknown paths and matches return JSON, not the web page', async () => {
   expect(await get('/api/nope')).toEqual({ status: 404, body: { error: 'Not found' } });
   expect((await get('/api/matches/999')).status).toBe(404);
+  expect((await get('/api/matches/1%20or%201')).status).toBe(404);
 });
 
 test('lists all 24 group matches and says they are samples', async () => {
@@ -51,8 +58,6 @@ test('a table for each group', async () => {
 });
 
 test('a shared match link carries the teams and the score', async () => {
-  const page = '<head><title>SPL Live</title><meta name="description" content="x" /></head>';
-  const env = { ASSETS: { fetch: async () => new Response(page) } };
   const { body } = await get<MatchesResponse>('/api/matches');
   const id = body.matches.find((match) => match.chase)?.id;
   const html = await (await app.request(`/match/${id}`, {}, env)).text();

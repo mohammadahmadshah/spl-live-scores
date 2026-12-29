@@ -64,6 +64,32 @@ describe('overs', () => {
     expect(overs(...two, set(4, 0, '2'))).toEqual([]);
   });
 
+  test('the last ball the score bar never shows is worked out', () => {
+    const read = (runs: number, wickets: number, at: string, ...over: InningsEvent[]) =>
+      ({ ...set(runs, wickets, at), over }) as InningsEvent;
+    const five = read(9, 0, '0.5', ...balls(1, 4, 0, 4, 0));
+    const [first] = overs(five, read(15, 0, '1.0'));
+    expect(first).toMatchObject({ runs: 15, wickets: 0 });
+    expect(first?.balls?.map((b) => b.runs)).toEqual([1, 4, 0, 4, 0, 6]);
+    // The next reading is already one ball into the new over.
+    expect(overs(five, read(11, 1, '1.1', ball(2)))[0]).toMatchObject({ runs: 9, wickets: 1 });
+    // Two balls missed: the runs are certain, the balls are not.
+    const four = read(9, 0, '0.4', ...balls(1, 4, 0, 4));
+    expect(overs(four, read(15, 0, '1.0'))[0]).toMatchObject({ runs: 15, balls: null });
+  });
+
+  test('a list of balls that does not fit the score is ignored', () => {
+    const wrong = { ...set(5, 0, '0.2'), over: balls(4, 4) } as InningsEvent;
+    expect(summariseOvers([wrong], T20).state.thisOver).toEqual([]);
+  });
+
+  test('ending an innings whose last ball was not seen', () => {
+    const end: InningsEvent = { type: 'end' };
+    const after = (...events: InningsEvent[]) => summariseOvers(events, T20).state;
+    expect(after(set(95, 9, '9.1'), end)).toMatchObject({ wickets: 10, end: 'all-out' });
+    expect(after(set(161, 8, '19.5'), end)).toMatchObject({ balls: 120, end: 'overs-complete' });
+  });
+
   test('the over number', () => {
     const at = (...events: InningsEvent[]) => overNumber(summariseOvers(events, T20).state);
     expect(at()).toBe(1);
