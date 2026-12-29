@@ -264,7 +264,8 @@ export function matchView(record: MatchRecord, now: Date = new Date()): MatchVie
   };
   const a = first && inningsView(first, { overs: record.overs }, squadsFor(first.team));
   const target = a?.end ? a.runs + 1 : null;
-  if (second && target === null) throw new MatchError('The first innings has not ended.');
+  if (second && target === null)
+    throw new MatchError('The first innings has not ended. It needs all its overs or 10 wickets.');
   const chaseRules = { overs: record.overs, target: target ?? undefined };
   const b = second && inningsView(second, chaseRules, squadsFor(second.team));
 

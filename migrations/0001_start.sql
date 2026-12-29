@@ -21,8 +21,9 @@ CREATE TABLE matches (
   -- Stream links for the innings of each side.
   stream_a TEXT,
   stream_b TEXT,
-  -- Which source is scoring. Null means nobody has taken over.
-  controller INTEGER REFERENCES sources (id) ON DELETE SET NULL,
+  -- Which person is scoring: a source's id, or 0 for the admin. Null means nobody has taken over,
+  -- so automatic readings may come in.
+  controller INTEGER,
   -- Number of the last change. Two writers cannot both use the next one.
   version INTEGER NOT NULL DEFAULT 0,
   -- Last time a source saw that the score is still the same.

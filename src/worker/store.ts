@@ -1,17 +1,9 @@
 import { type Change, type Fixture, HistoryError, isScore, replay } from '../shared/history';
 import { type MatchRecord, type MatchView, matchView, summaryOf, withAge } from '../shared/match';
+import type { FixtureInput, TeamInput, TeamView } from '../shared/updates';
 import type { Database } from './db';
 
-export type Team = { id: number; name: string; group: string; squad: string[] };
-export type FixtureInput = {
-  group: string;
-  teamA: number;
-  teamB: number;
-  overs: number;
-  startsAt: string | null;
-  streamA: string | null;
-  streamB: string | null;
-};
+export type Team = TeamView;
 /** Who made a change. The admin has no source. */
 export type Author = { sourceId: number | null; name: string };
 
@@ -34,6 +26,9 @@ type MatchRow = {
   squad_b: string;
 };
 type ChangeRow = { change: string; made_at: string; request_id: string | null };
+
+/** The admin's place in `matches.controller`. */
+export const ADMIN = 0;
 
 export class NotFound extends Error {}
 
@@ -153,12 +148,12 @@ export function createStore(db: Database) {
     async fixture(id: number) {
       return db
         .prepare(
-          `SELECT id, group_name AS "group", team_a AS teamA, team_b AS teamB, overs,
-             starts_at AS startsAt, stream_a AS streamA, stream_b AS streamB, controller
+          `SELECT group_name AS "group", team_a AS teamA, team_b AS teamB, overs,
+             starts_at AS startsAt, stream_a AS streamA, stream_b AS streamB
            FROM matches WHERE id = ?`,
         )
         .bind(id)
-        .first<FixtureInput & { id: number; controller: number | null }>();
+        .first<FixtureInput>();
     },
 
     async history(id: number) {
@@ -181,7 +176,16 @@ export function createStore(db: Database) {
       id: number,
       author: Author,
       decide: (current: Current) => Change[],
-      { requestId = null, takeControl }: { requestId?: string | null; takeControl?: boolean } = {},
+      {
+        requestId = null,
+        takeControl,
+        check,
+      }: {
+        requestId?: string | null;
+        takeControl?: boolean;
+        /** Looks at the match as it would become, and throws to refuse. */
+        check?: (view: MatchView) => void;
+      } = {},
     ): Promise<MatchView> {
       for (let attempt = 0; attempt < 5; attempt++) {
         const { row, results, changes, updatedAt } = await load(id);
@@ -200,6 +204,7 @@ export function createStore(db: Database) {
         const madeAt = new Date().toISOString();
         const changed = added.some(isScore) ? madeAt : updatedAt;
         const { view } = build(row, [...changes, ...added], changed);
+        check?.(view);
         const statements = added.map((change, i) =>
           db
             .prepare(
@@ -219,7 +224,9 @@ export function createStore(db: Database) {
         statements.push(saveView(id, view, row.version + added.length));
         if (takeControl) {
           statements.push(
-            db.prepare('UPDATE matches SET controller = ? WHERE id = ?').bind(author.sourceId, id),
+            db
+              .prepare('UPDATE matches SET controller = ? WHERE id = ?')
+              .bind(author.sourceId ?? ADMIN, id),
           );
         }
         try {
@@ -231,6 +238,18 @@ export function createStore(db: Database) {
         }
       }
       throw new HistoryError('The match is being changed by someone else. Try again.');
+    },
+
+    /** Who is scoring a match right now. */
+    async scoredBy(id: number): Promise<{ id: number; name: string } | null> {
+      return db
+        .prepare(
+          `SELECT m.controller AS id, COALESCE(s.name, 'Admin') AS name
+           FROM matches m LEFT JOIN sources s ON s.id = m.controller
+           WHERE m.id = ? AND m.controller IS NOT NULL`,
+        )
+        .bind(id)
+        .first<{ id: number; name: string }>();
     },
 
     async setController(id: number, sourceId: number | null) {
@@ -254,6 +273,13 @@ export function createStore(db: Database) {
         .prepare('SELECT id, kind, name, status FROM sources WHERE token_hash = ?')
         .bind(tokenHash)
         .first<Source>();
+    },
+
+    async waitingScorers(): Promise<number> {
+      const row = await db
+        .prepare("SELECT COUNT(*) AS waiting FROM sources WHERE status = 'requested'")
+        .first<{ waiting: number }>();
+      return row?.waiting ?? 0;
     },
 
     async sources(): Promise<Source[]> {
@@ -284,6 +310,15 @@ export function createStore(db: Database) {
         input.streamB,
       ];
       if (id !== null) {
+        const old = await load(id);
+        const teams = await db
+          .prepare('SELECT team_a, team_b FROM matches WHERE id = ?')
+          .bind(id)
+          .first<{ team_a: number; team_b: number }>();
+        const sameTeams = teams?.team_a === input.teamA && teams.team_b === input.teamB;
+        if (old.changes.length > 0 && !sameTeams) {
+          throw new HistoryError('The teams cannot change once the match has a score.');
+        }
         await db
           .prepare(
             `UPDATE matches SET group_name = ?, team_a = ?, team_b = ?, overs = ?, starts_at = ?,
@@ -313,7 +348,7 @@ export function createStore(db: Database) {
     },
 
     /** Returns the matches that show this team, so open pages can be told. */
-    async saveTeam(id: number | null, { name, group, squad }: Omit<Team, 'id'>) {
+    async saveTeam(id: number | null, { name, group, squad }: TeamInput) {
       const values = [name, group, JSON.stringify(squad)];
       if (id === null) {
         await db

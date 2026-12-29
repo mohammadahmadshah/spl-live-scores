@@ -1,0 +1,211 @@
+.admin {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  width: 100%;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 24px 0;
+}
+
+.admin h1 {
+  font-size: 26px;
+  line-height: 1.2;
+}
+
+.admin > :not(.panel),
+.admin > section:not(.panel) > :not(.admin-list) {
+  padding-inline: 20px;
+}
+
+.admin > section:not(.panel) {
+  padding-inline: 0;
+}
+
+.admin > .admin-list {
+  padding-inline: 0;
+}
+
+.admin .panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-inline: 20px;
+}
+
+.admin-heading,
+.links,
+.source {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 20px;
+}
+
+.links {
+  justify-content: flex-start;
+  margin-top: 6px;
+}
+
+.links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
+
+.count {
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 3px;
+  background: var(--gold);
+  color: var(--on-gold);
+  font-size: 13px;
+}
+
+.admin-list {
+  margin-top: 10px;
+  background: #fff;
+}
+
+.admin > .admin-list {
+  margin-top: 0;
+}
+
+.admin-list > li + li {
+  border-top: 1px solid var(--line);
+}
+
+.admin-list a,
+.admin-list summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px 16px;
+  min-height: 52px;
+  padding: 10px 20px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.admin-list a:hover,
+.admin-list summary:hover {
+  background: #f6f8fb;
+}
+
+.admin-list details[open] {
+  padding-bottom: 20px;
+}
+
+.admin-list details > :not(summary) {
+  margin: 12px 20px 0;
+}
+
+.source {
+  padding: 12px 20px;
+}
+
+.admin summary {
+  cursor: pointer;
+}
+
+.admin .panel summary h2 {
+  display: inline;
+}
+
+.admin .panel details[open] > summary {
+  margin-bottom: 14px;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.form > :not(button) {
+  width: 100%;
+}
+
+.sign-in {
+  max-width: 320px;
+}
+
+.two,
+.three {
+  display: grid;
+  gap: 12px;
+}
+
+.two {
+  grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+}
+
+.three {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.field label,
+.admin legend {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.admin legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-size: 16px;
+}
+
+.admin fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.field input,
+.field select,
+.field textarea,
+.new-link input {
+  width: 100%;
+  min-height: 46px;
+  padding: 8px 10px;
+  border: 1px solid #8a94a6;
+  border-radius: 3px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+}
+
+.field select:disabled {
+  background: var(--ground);
+  color: var(--quiet);
+}
+
+.new-link {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px;
+  background: #fff6d8;
+}
+
+.history li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 16px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}

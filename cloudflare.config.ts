@@ -13,6 +13,12 @@ export default defineConfig({
     env: {
       ASSETS: bindings.assets(),
       DB: bindings.d1({ name: 'spl-live-scores' }),
+      ADMIN_PASSWORD: bindings.secret(),
+      // Slows down guessing the password and flooding the scorer requests.
+      ATTEMPTS: bindings.rateLimit({
+        namespace: '1',
+        simple: { limit: 5, period: 60 },
+      }),
     },
     exports: { Room: exports.durableObject({ storage: 'sqlite' }) },
   },

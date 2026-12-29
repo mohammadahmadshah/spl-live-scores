@@ -1,15 +1,25 @@
 import '@fontsource-variable/archivo/wdth.css';
 import './styles.css';
-import { StrictMode } from 'react';
+import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { HomePage } from './HomePage';
 import { MatchPage } from './MatchPage';
 import { MessagePage } from './Page';
 import { TablesPage } from './TablesPage';
 
+// Most visitors never need it, so it is not part of what they download.
+const AdminApp = lazy(() => import('./admin/AdminApp'));
+
 function App() {
   const match = /^\/match\/([^/]+)\/?$/.exec(window.location.pathname);
   if (match?.[1]) return <MatchPage id={match[1]} />;
+  if (/^\/admin(\/|$)/.test(window.location.pathname)) {
+    return (
+      <Suspense fallback={<MessagePage title="Loading" />}>
+        <AdminApp />
+      </Suspense>
+    );
+  }
   if (window.location.pathname === '/') return <HomePage />;
   if (/^\/table\/?$/.test(window.location.pathname)) return <TablesPage />;
   return (

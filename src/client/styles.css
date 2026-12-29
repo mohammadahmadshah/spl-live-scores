@@ -736,6 +736,68 @@ a {
   font-weight: 800;
 }
 
+/* Buttons, for the admin and the scorers */
+
+.button {
+  min-height: 46px;
+  padding: 0 18px;
+  border: 1px solid var(--ink);
+  border-radius: 3px;
+  background: var(--ink);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.button:hover {
+  background: #2b3648;
+}
+
+.button.plain {
+  background: #fff;
+  color: var(--ink);
+}
+
+.button.plain:hover {
+  background: var(--chip);
+}
+
+.button.danger {
+  border-color: #a3271f;
+  background: #a3271f;
+}
+
+.button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.buttons > p {
+  width: 100%;
+}
+
+.confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.problem {
+  padding: 10px 14px;
+  border-left: 4px solid #a3271f;
+  background: #fbe9e7;
+  color: #6f1a14;
+  font-weight: 600;
+}
+
 /* Other pages */
 
 .message {
