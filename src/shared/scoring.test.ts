@@ -183,12 +183,13 @@ describe('rates and results', () => {
     expect(chase(scoreInnings([ball(1)], T20), T20)).toBeNull();
   });
 
+  const total = (runs: number, wickets: number, overs: string) => ({
+    runs,
+    wickets,
+    balls: parseOvers(overs),
+  });
+
   test('results', () => {
-    const total = (runs: number, wickets: number, overs: string) => ({
-      runs,
-      wickets,
-      balls: parseOvers(overs),
-    });
     expect(matchResult(total(142, 7, '20'), total(143, 7, '17.3'), 20)).toEqual({
       winner: 'second',
       byWickets: 3,
