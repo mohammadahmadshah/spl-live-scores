@@ -157,6 +157,33 @@ describe('readings', () => {
   });
 });
 
+test('a typed in scorecard has to agree with the score', async () => {
+  const { send } = await source('scorer', 'Sam');
+  const batter = (name: string, runs: number, out: boolean) => ({
+    name,
+    runs,
+    balls: 10,
+    fours: null,
+    sixes: null,
+    out,
+  });
+  const card = (runs: number, out: boolean, balls: number, complete = true) =>
+    send({
+      type: 'card',
+      batting: [batter('A', runs, out), batter('B', 5, false)],
+      bowling: [{ name: 'Z', balls, runs: 30, wickets: 1 }],
+      complete,
+    });
+  expect((await card(20, true, 24)).error).toContain('first');
+  await send(set(30, 1, 24));
+  expect((await card(40, true, 24)).error).toContain('45 runs');
+  expect((await card(20, false, 24)).error).toContain('shows 0 out');
+  expect((await card(20, true, 12)).error).toContain('2.0 overs');
+  expect((await card(20, true, 12, false)).status).toBe(200);
+  const { match } = await card(20, true, 24);
+  expect(match.innings[0]).toMatchObject({ runs: 30, card: { complete: true, extras: 5 } });
+});
+
 test('a confirmed result is closed', async () => {
   const { send } = await source('scorer', 'Sam');
   await send({ type: 'ball', runs: 1 });

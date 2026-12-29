@@ -157,3 +157,59 @@
   border-radius: 3px;
   font: inherit;
 }
+
+.card-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  overflow-x: auto;
+}
+
+.card-entry table {
+  width: 100%;
+  min-width: 500px;
+  border-collapse: collapse;
+}
+
+.card-entry th {
+  padding: 0 6px 4px 0;
+  text-align: left;
+  font-size: 14px;
+}
+
+.card-entry td {
+  padding: 0 4px 6px 0;
+}
+
+.card-entry input,
+.card-entry select {
+  width: 100%;
+  min-width: 48px;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 1px solid #8a94a6;
+  border-radius: 3px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+}
+
+.card-entry td:first-child {
+  width: 40%;
+}
+
+.card-entry select {
+  min-width: 112px;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+
+.check input {
+  width: 20px;
+  height: 20px;
+}
