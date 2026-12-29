@@ -13,6 +13,8 @@ CREATE TABLE teams (
 
 CREATE TABLE matches (
   id INTEGER PRIMARY KEY,
+  stage TEXT NOT NULL CHECK (stage IN ('group', 'super-8', 'semi-final', 'final')),
+  -- A letter in the group stage, 1 or 2 later, empty for the final.
   group_name TEXT NOT NULL,
   team_a INTEGER NOT NULL REFERENCES teams (id),
   team_b INTEGER NOT NULL REFERENCES teams (id),

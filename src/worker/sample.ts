@@ -208,6 +208,7 @@ export async function seedSample(db: Database) {
     if (!a || !b) throw new Error('Unknown sample team');
     const sample = SAMPLES[pair.join(' v ')] ?? {};
     const { id } = await store.saveFixture(null, {
+      stage: 'group',
       group,
       teamA: a.id,
       teamB: b.id,

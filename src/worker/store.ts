@@ -1,5 +1,6 @@
 import { type Change, type Fixture, HistoryError, isScore, replay } from '../shared/history';
 import { type MatchRecord, type MatchView, matchView, summaryOf, withAge } from '../shared/match';
+import type { Stage } from '../shared/tournament';
 import type { FixtureInput, TeamInput, TeamView } from '../shared/updates';
 import type { Database } from './db';
 
@@ -13,6 +14,7 @@ export type Source = { id: number; kind: SourceKind; name: string; status: Sourc
 
 type MatchRow = {
   id: number;
+  stage: Stage;
   group_name: string;
   overs: number;
   starts_at: string | null;
@@ -32,7 +34,7 @@ export const ADMIN = 0;
 
 export class NotFound extends Error {}
 
-const MATCH = `SELECT m.id, m.group_name, m.overs, m.starts_at, m.stream_a, m.stream_b, m.controller,
+const MATCH = `SELECT m.id, m.stage, m.group_name, m.overs, m.starts_at, m.stream_a, m.stream_b, m.controller,
     m.version, a.name AS name_a, b.name AS name_b, a.squad AS squad_a, b.squad AS squad_b
   FROM matches m JOIN teams a ON a.id = m.team_a JOIN teams b ON b.id = m.team_b`;
 
@@ -44,6 +46,7 @@ function fixtureOf(row: MatchRow): Fixture {
   if (row.stream_b) streams[row.name_b] = row.stream_b;
   return {
     id: String(row.id),
+    stage: row.stage,
     group: row.group_name,
     teams: [row.name_a, row.name_b],
     overs: row.overs,
@@ -148,7 +151,7 @@ export function createStore(db: Database) {
     async fixture(id: number) {
       return db
         .prepare(
-          `SELECT group_name AS "group", team_a AS teamA, team_b AS teamB, overs,
+          `SELECT stage, group_name AS "group", team_a AS teamA, team_b AS teamB, overs,
              starts_at AS startsAt, stream_a AS streamA, stream_b AS streamB
            FROM matches WHERE id = ?`,
         )
@@ -301,6 +304,7 @@ export function createStore(db: Database) {
 
     async saveFixture(id: number | null, input: FixtureInput): Promise<MatchView> {
       const values = [
+        input.stage,
         input.group,
         input.teamA,
         input.teamB,
@@ -321,7 +325,7 @@ export function createStore(db: Database) {
         }
         await db
           .prepare(
-            `UPDATE matches SET group_name = ?, team_a = ?, team_b = ?, overs = ?, starts_at = ?,
+            `UPDATE matches SET stage = ?, group_name = ?, team_a = ?, team_b = ?, overs = ?, starts_at = ?,
                stream_a = ?, stream_b = ? WHERE id = ?`,
           )
           .bind(...values, id)
@@ -331,8 +335,8 @@ export function createStore(db: Database) {
       const row = await db
         .prepare(
           `INSERT INTO matches
-             (group_name, team_a, team_b, overs, starts_at, stream_a, stream_b, summary, view)
-           VALUES (?, ?, ?, ?, ?, ?, ?, '{}', '{}') RETURNING id`,
+             (stage, group_name, team_a, team_b, overs, starts_at, stream_a, stream_b, summary, view)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, '{}', '{}') RETURNING id`,
         )
         .bind(...values)
         .first<{ id: number }>();

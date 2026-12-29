@@ -1,5 +1,6 @@
 import type { MatchView } from './match';
 import { type BallEvent, formatOvers, isLegal } from './scoring';
+import { roundName } from './tournament';
 
 /** Wording shared by the pages and the link previews. */
 
@@ -65,7 +66,7 @@ export function shareText(match: MatchView): { title: string; description: strin
     .join(', ');
   return {
     title: scores || `${a} v ${b}`,
-    description: [`Group ${match.group}: ${a} v ${b}`, situationText(match)]
+    description: [`${roundName(match)}: ${a} v ${b}`, situationText(match)]
       .filter(Boolean)
       .join('. '),
   };

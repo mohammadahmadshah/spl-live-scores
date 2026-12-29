@@ -17,7 +17,7 @@ export type Change =
 
 export type Fixture = Pick<
   MatchRecord,
-  'id' | 'group' | 'teams' | 'overs' | 'streams' | 'startsAt'
+  'id' | 'stage' | 'group' | 'teams' | 'overs' | 'streams' | 'startsAt'
 > & { squads: [string[], string[]] };
 
 export class HistoryError extends Error {}

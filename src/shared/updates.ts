@@ -1,6 +1,7 @@
 import type { Change } from './history';
 import type { MatchView } from './match';
 import type { InningsEvent } from './scoring';
+import type { Stage } from './tournament';
 
 /** What every source sends to `POST /api/matches/:id/scores`. */
 export type ScoreUpdate = {
@@ -36,6 +37,8 @@ export type TeamView = { id: number; name: string; group: string; squad: string[
 export type TeamInput = Omit<TeamView, 'id'>;
 
 export type FixtureInput = {
+  stage: Stage;
+  /** A letter in the group stage, "1" or "2" later, empty for the final. */
   group: string;
   teamA: number;
   teamB: number;

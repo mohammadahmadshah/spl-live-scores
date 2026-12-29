@@ -3,6 +3,7 @@
 import { playerKey } from '../shared/players';
 import type { BallEvent, BattingEntry, BowlingEntry, Extra, InningsEvent } from '../shared/scoring';
 import { parseStream } from '../shared/streams';
+import { STAGES } from '../shared/tournament';
 import type {
   AdminAction,
   FixtureInput,
@@ -166,6 +167,14 @@ const link = (value: unknown): string | null => {
   return parseStream(url) ? url : fail('Stream links must be https links to YouTube or Twitch.');
 };
 
+/** Which groups a stage has. The group stage has whatever the teams were put in. */
+function round(fields: Record<string, unknown>): Pick<FixtureInput, 'stage' | 'group'> {
+  const stage = oneOf(fields.stage, 'Stage', STAGES);
+  if (stage === 'final') return { stage, group: '' };
+  if (stage === 'group') return { stage, group: text(fields.group, 'Group', 10) };
+  return { stage, group: oneOf(fields.group, 'Group', ['1', '2'] as const) };
+}
+
 export function fixtureInput(value: unknown): FixtureInput {
   const fields = object(value, 'Fixture');
   const teamA = whole(fields.teamA, 'First team', 1e9, 1);
@@ -174,7 +183,7 @@ export function fixtureInput(value: unknown): FixtureInput {
   const startsAt = optional(fields.startsAt, (entry) => text(entry, 'Start time')) ?? null;
   if (startsAt && Number.isNaN(Date.parse(startsAt))) fail('The start time could not be read.');
   return {
-    group: text(fields.group, 'Group', 10),
+    ...round(fields),
     teamA,
     teamB,
     overs: whole(fields.overs, 'Overs', 50, 1),

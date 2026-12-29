@@ -1,4 +1,5 @@
 import type { MatchView } from '../shared/match';
+import { roundFilter } from '../shared/tournament';
 
 export type Filters = { group: string; team: string };
 
@@ -17,7 +18,7 @@ export function filterQuery({ group, team }: Filters): string {
 /** Splits the matches the way the home page shows them. */
 export function sortMatches(matches: readonly MatchView[], { group, team }: Filters) {
   const shown = matches.filter(
-    (match) => (!group || match.group === group) && (!team || match.teams.includes(team)),
+    (match) => (!group || roundFilter(match) === group) && (!team || match.teams.includes(team)),
   );
   return {
     live: shown.filter((match) => match.status !== 'upcoming' && match.status !== 'finished'),

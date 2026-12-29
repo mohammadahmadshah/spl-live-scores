@@ -1,12 +1,14 @@
 import type { MatchView } from './match';
-import type { Standing } from './standings';
 import type { PlayerStats } from './stats';
+import type { Table, Tie } from './tournament';
 
 /** What the API returns. The site and the API share these types. */
 export type MatchesResponse = { sample: boolean; matches: MatchView[] };
 export type MatchResponse = { sample: boolean; match: MatchView };
 export type TablesResponse = {
   sample: boolean;
-  tables: { group: string; standings: Standing[] }[];
+  tables: Table[];
+  /** The semi-finals and the final. */
+  knockouts: Tie[];
 };
 export type StatsResponse = { sample: boolean; stats: PlayerStats };
