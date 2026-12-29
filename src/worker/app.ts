@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { type Context, Hono } from 'hono';
 import type { MatchesResponse, MatchResponse, TablesResponse } from '../shared/api';
 import { HistoryError } from '../shared/history';
 import { finishedMatches, MatchError } from '../shared/match';
@@ -10,6 +10,7 @@ import { senderOf, sourceOf } from './access';
 import type { Database } from './db';
 import { Conflict, enterScore, Implausible } from './entry';
 import { InputError, scoreUpdate } from './input';
+import { joinRoom, publish, type Rooms } from './live';
 import { withPreview } from './preview';
 import { createStore, NotFound } from './store';
 
@@ -19,6 +20,12 @@ export type Bindings = {
 };
 
 const matchId = (text: string) => (/^\d{1,9}$/.test(text) ? Number(text) : -1);
+
+type AppContext = Context<{ Bindings: Bindings }>;
+
+/** Cloudflare hands the app its own rooms here. */
+const roomsOf = (c: AppContext) =>
+  (c.executionCtx as unknown as { exports: { Room: Rooms } }).exports.Room;
 
 const MOST_BYTES = 20_000;
 
@@ -82,7 +89,21 @@ export function createApp() {
     if (source?.status !== 'active') return c.json({ error: 'You cannot score this match' }, 401);
     const update = scoreUpdate(await readJson(c.req.raw));
     const match = await enterScore(store, matchId(c.req.param('id')), update, senderOf(source));
+    c.executionCtx.waitUntil(publish(roomsOf(c), match));
     return c.json({ sample: await store.isSample(), match } satisfies MatchResponse);
+  });
+
+  /** New scores as they happen, for one match or for all of them. */
+  app.get('/api/live', async (c) => {
+    if (c.req.header('Upgrade')?.toLowerCase() !== 'websocket') {
+      return c.json({ error: 'This address is for live connections' }, 426);
+    }
+    const match = c.req.query('match');
+    if (match !== undefined) {
+      const found = await createStore(c.env.DB).match(matchId(match));
+      if (!found) return c.json({ error: 'Match not found' }, 404);
+    }
+    return joinRoom(roomsOf(c), match, c.req.raw);
   });
 
   app.get('/match/:id', async (c) => {

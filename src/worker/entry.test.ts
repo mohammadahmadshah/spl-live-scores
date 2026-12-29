@@ -5,15 +5,17 @@ import type { ScoreUpdate } from '../shared/updates';
 import { hash, newToken } from './access';
 import { createApp } from './app';
 import { createStore, type SourceKind, type Store } from './store';
-import { testDatabase } from './testing';
+import { testContext, testDatabase } from './testing';
 
 const app = createApp();
 let DB: ReturnType<typeof testDatabase>;
 let store: Store;
 let requests = 0;
+let context: ReturnType<typeof testContext>;
 
 beforeEach(async () => {
   DB = testDatabase();
+  context = testContext();
   store = createStore(DB);
   await store.saveTeam(null, { name: 'Reds', group: 'A', squad: [] });
   await store.saveTeam(null, { name: 'Blues', group: 'A', squad: [] });
@@ -33,6 +35,7 @@ async function source(kind: SourceKind, name: string) {
         body: JSON.stringify({ requestId: `r${requests++}`, team: 'Reds', event, ...more }),
       },
       { DB },
+      context,
     );
     const body = (await response.json()) as MatchResponse & { error?: string };
     return { status: response.status, ...body };
@@ -50,7 +53,12 @@ const set = (runs: number, wickets: number, balls: number, more = {}): InningsEv
 describe('access', () => {
   test('nothing gets in without a working link', async () => {
     const post = (headers = {}) =>
-      app.request('/api/matches/1/scores', { method: 'POST', headers, body: '{}' }, { DB });
+      app.request(
+        '/api/matches/1/scores',
+        { method: 'POST', headers, body: '{}' },
+        { DB },
+        context,
+      );
     expect((await post()).status).toBe(401);
     expect((await post({ Authorization: `Bearer ${newToken()}` })).status).toBe(401);
     const { id, send } = await source('scorer', 'Sam');
@@ -155,4 +163,20 @@ test('a confirmed result is closed', async () => {
   const admin = { sourceId: null, name: 'Admin' };
   await store.change(1, admin, () => [{ type: 'confirm', value: true }]);
   expect((await send({ type: 'ball', runs: 1 })).status).toBe(409);
+});
+
+test('a new score goes to the match and to the list, a refused one to nobody', async () => {
+  const { send } = await source('reader', 'Twitch');
+  await send(set(12, 0, 6));
+  await send(set(5, 0, 6));
+  expect(context.sent.map(({ room }) => room)).toEqual(['match-1', 'all']);
+});
+
+test('joining a live room', async () => {
+  const join = (path: string, headers = {}) => app.request(path, { headers }, { DB }, context);
+  const socket = { Upgrade: 'websocket' };
+  expect(await (await join('/api/live?match=1', socket)).text()).toBe('joined match-1');
+  expect(await (await join('/api/live', socket)).text()).toBe('joined all');
+  expect((await join('/api/live?match=99', socket)).status).toBe(404);
+  expect((await join('/api/live')).status).toBe(426);
 });

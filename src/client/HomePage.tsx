@@ -6,12 +6,17 @@ import { ageText, scoreText, situationText } from '../shared/text';
 import { type Filters, filterQuery, readFilters, sortMatches } from './matchList';
 import { Footer, MessagePage, SampleNotice, SiteBar } from './Page';
 import { teamStyle } from './teams';
-import { useApi, useSecondsSince } from './useApi';
+import { ageOf, useApi, useSecondsSince } from './useApi';
 
 const FIRST_FIXTURES = 6;
 
 export function HomePage() {
-  const { data, receivedAt, failed } = useApi<MatchesResponse>('/api/matches', 30);
+  const { data, receivedAt, failed } = useApi<MatchesResponse>('/api/matches', 30, {
+    merge: (old, match) => ({
+      ...old,
+      matches: old.matches.map((entry) => (entry.id === match.id ? match : entry)),
+    }),
+  });
   const [filters, setFilters] = useState(() => readFilters(window.location.search));
   const sinceReceived = useSecondsSince(receivedAt);
   const [showAll, setShowAll] = useState(false);
@@ -54,15 +59,7 @@ export function HomePage() {
           {live.length > 0 ? (
             <ul>
               {live.map((match) => (
-                <LiveMatch
-                  key={match.id}
-                  match={match}
-                  age={
-                    match.secondsSinceUpdate === null
-                      ? null
-                      : match.secondsSinceUpdate + sinceReceived
-                  }
-                />
+                <LiveMatch key={match.id} match={match} age={ageOf(match, sinceReceived)} />
               ))}
             </ul>
           ) : (

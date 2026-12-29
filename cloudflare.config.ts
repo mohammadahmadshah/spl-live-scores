@@ -1,4 +1,4 @@
-import { bindings, defineConfig } from 'cf/config';
+import { bindings, defineConfig, exports } from 'cf/config';
 
 export default defineConfig({
   worker: {
@@ -14,5 +14,6 @@ export default defineConfig({
       ASSETS: bindings.assets(),
       DB: bindings.d1({ name: 'spl-live-scores' }),
     },
+    exports: { Room: exports.durableObject({ storage: 'sqlite' }) },
   },
 });
