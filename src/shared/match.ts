@@ -18,10 +18,13 @@ import {
   type Side,
 } from './scoring';
 import type { FinishedMatch } from './standings';
+import type { Stage } from './tournament';
 
 /** What is stored. Everything shown on the site is worked out from this. */
 export type MatchRecord = {
   id: string;
+  /** The group stage unless it says otherwise. */
+  stage?: Stage;
   group: string;
   teams: [string, string];
   overs: number;
@@ -66,6 +69,7 @@ export type MatchStatus = 'upcoming' | 'live' | 'innings-break' | 'super-over' |
 
 export type MatchView = {
   id: string;
+  stage: Stage;
   group: string;
   teams: [string, string];
   overs: number;
@@ -290,6 +294,7 @@ export function matchView(record: MatchRecord, now: Date = new Date()): MatchVie
 
   return {
     id: record.id,
+    stage: record.stage ?? 'group',
     group: record.group,
     teams: record.teams,
     overs: record.overs,

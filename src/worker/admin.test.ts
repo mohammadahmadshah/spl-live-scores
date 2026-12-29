@@ -30,6 +30,7 @@ async function call<T = { error?: string }>(
 }
 const fixture = {
   group: 'A',
+  stage: 'group',
   teamA: 1,
   teamB: 2,
   overs: 20,

@@ -19,7 +19,14 @@ beforeEach(async () => {
   store = createStore(DB);
   await store.saveTeam(null, { name: 'Reds', group: 'A', squad: [] });
   await store.saveTeam(null, { name: 'Blues', group: 'A', squad: [] });
-  const fixture = { group: 'A', teamA: 1, teamB: 2, overs: 20, startsAt: null };
+  const fixture = {
+    stage: 'group' as const,
+    group: 'A',
+    teamA: 1,
+    teamB: 2,
+    overs: 20,
+    startsAt: null,
+  };
   await store.saveFixture(null, { ...fixture, streamA: null, streamB: null });
 });
 

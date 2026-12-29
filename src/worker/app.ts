@@ -1,11 +1,11 @@
 import { type Context, Hono } from 'hono';
 import type { MatchesResponse, MatchResponse, StatsResponse, TablesResponse } from '../shared/api';
 import { HistoryError } from '../shared/history';
-import { finishedMatches, MatchError } from '../shared/match';
+import { MatchError } from '../shared/match';
 import { ScoringError } from '../shared/scoring';
-import { standings } from '../shared/standings';
 import { playerStats } from '../shared/stats';
 import { shareText } from '../shared/text';
+import { tournament } from '../shared/tournament';
 import type { ScoringResponse, SourceView } from '../shared/updates';
 import { hash, newToken, senderOf, sourceOf } from './access';
 import { adminOf, adminRoutes } from './admin';
@@ -55,15 +55,7 @@ export function createApp() {
       store.teams(),
       store.matches(),
     ]);
-    const groups = [...new Set(teams.map((team) => team.group))].sort();
-    const tables = groups.map((group) => ({
-      group,
-      standings: standings(
-        teams.filter((team) => team.group === group).map((team) => team.name),
-        finishedMatches(matches.filter((match) => match.group === group)),
-      ),
-    }));
-    return c.json({ sample, tables } satisfies TablesResponse);
+    return c.json({ sample, ...tournament(teams, matches) } satisfies TablesResponse);
   });
 
   app.get('/api/stats', async (c) => {

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { MatchesResponse } from '../../shared/api';
 import type { MatchView } from '../../shared/match';
 import { scoreText, situationText } from '../../shared/text';
+import { roundName } from '../../shared/tournament';
 import type { TeamView } from '../../shared/updates';
 import { request } from '../request';
 import { useApi } from '../useApi';
@@ -17,7 +18,7 @@ const SECTIONS: [string, (match: MatchView) => boolean][] = [
 
 function stateOf(match: MatchView) {
   const scores = match.innings.map((innings) => `${innings.team} ${scoreText(innings)}`).join(', ');
-  return [scores, situationText(match)].filter(Boolean).join('. ') || `Group ${match.group}`;
+  return [roundName(match), scores, situationText(match)].filter(Boolean).join('. ');
 }
 
 export function MatchesAdmin({ teams }: { teams: TeamView[] }) {

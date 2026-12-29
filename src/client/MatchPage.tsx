@@ -19,6 +19,7 @@ import {
   shareText,
   situationText,
 } from '../shared/text';
+import { roundName } from '../shared/tournament';
 import { OverChart } from './OverChart';
 import { Footer, MessagePage, SampleNotice, SiteBar } from './Page';
 import { ScorecardPanel } from './ScorecardPanel';
@@ -89,6 +90,7 @@ function MatchHeader({ match, age }: { match: MatchView; age: number | null }) {
             </span>
           ))}
         </h1>
+        <p className="round">{roundName(match)}</p>
       </header>
     );
   }
@@ -126,6 +128,7 @@ function MatchHeader({ match, age }: { match: MatchView; age: number | null }) {
           </span>
         </p>
         {situation && <p className="situation">{situation}</p>}
+        <p className="score-age">{roundName(match)}</p>
         {trust === 'behind' && age !== null && (
           <p className="score-age">Score from {ageText(age)}</p>
         )}

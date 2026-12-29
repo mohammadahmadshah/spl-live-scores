@@ -3,6 +3,7 @@ import type { MatchesResponse } from '../shared/api';
 import { freshness, type MatchView } from '../shared/match';
 import { formatOvers } from '../shared/scoring';
 import { ageText, scoreText, situationText } from '../shared/text';
+import { roundFilter, roundName } from '../shared/tournament';
 import { type Filters, filterQuery, readFilters, sortMatches } from './matchList';
 import { Footer, MessagePage, SampleNotice, SiteBar } from './Page';
 import { teamStyle } from './teams';
@@ -117,21 +118,27 @@ function FilterBar({
   filters: Filters;
   onChange: (filters: Filters) => void;
 }) {
-  const groups = [...new Set(matches.map((match) => match.group))].sort();
-  const inGroup = matches.filter((match) => !filters.group || match.group === filters.group);
+  // The groups by letter, then the later stages in the order they are played.
+  const later = ['Super 8', 'Knockouts'];
+  const groups = [...new Set(matches.map(roundFilter))].sort(
+    (a, b) => later.indexOf(a) - later.indexOf(b) || a.localeCompare(b),
+  );
+  const inGroup = matches.filter((match) => !filters.group || roundFilter(match) === filters.group);
   const teams = [...new Set(inGroup.flatMap((match) => match.teams))].sort();
   return (
     <form className="filters" onSubmit={(event) => event.preventDefault()}>
       <label>
-        Group
+        Stage
         <select
           value={filters.group}
-          // A team is only in one group, so changing the group clears it.
+          // The team may not play in the new group, so changing the group clears it.
           onChange={(event) => onChange({ group: event.target.value, team: '' })}
         >
           <option value="">All</option>
           {groups.map((group) => (
-            <option key={group}>{group}</option>
+            <option key={group} value={group}>
+              {later.includes(group) ? group : `Group ${group}`}
+            </option>
           ))}
         </select>
       </label>
@@ -205,7 +212,7 @@ function Fixture({ match }: { match: MatchView }) {
                 hour: 'numeric',
                 minute: '2-digit',
               })
-            : `Group ${match.group}`}
+            : roundName(match)}
         </span>
       </a>
     </li>

@@ -135,6 +135,10 @@ a {
   overflow-wrap: anywhere;
 }
 
+.round {
+  padding: 12px var(--gutter);
+}
+
 .score-header {
   background: var(--team);
   color: #fff;
@@ -810,6 +814,53 @@ a {
   font-weight: 800;
 }
 
+.knockouts {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.knockouts h2 {
+  padding: 0 var(--gutter);
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.knockouts ol {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.knockouts li {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px var(--gutter);
+  background: #fff;
+}
+
+.knockouts h3 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.tie {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+a.tie:hover .team-name {
+  text-decoration: underline;
+}
+
 /* Player stats */
 
 .stats {
@@ -1258,8 +1309,21 @@ fieldset legend {
     padding: 0;
   }
 
-  .group-table caption {
+  .group-table caption,
+  .knockouts h2 {
     padding-inline: 0;
+  }
+
+  .knockouts {
+    grid-column: 1 / -1;
+  }
+
+  .knockouts ol {
+    flex-direction: row;
+  }
+
+  .knockouts li {
+    padding-inline: 20px;
   }
 
   .group-table th,
