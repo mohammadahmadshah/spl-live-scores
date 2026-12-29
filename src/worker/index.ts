@@ -1,6 +1,8 @@
 import { createApp } from './app';
 import { resetDatabase } from './dev';
 
+export { Room } from './room';
+
 const app = createApp();
 
 // Only while developing. The build leaves this out.

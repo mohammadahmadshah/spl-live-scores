@@ -38,3 +38,21 @@ export function testDatabase(): Database & { exec(sql: string): void } {
     },
   };
 }
+
+/** Stands in for Cloudflare's rooms and remembers what was sent to each. */
+export function testContext() {
+  const sent: { room: string; match: { id: string } }[] = [];
+  const Room = {
+    getByName: (room: string) => ({
+      fetch: async () => new Response(`joined ${room}`),
+      publish: async (message: string) => void sent.push({ room, ...JSON.parse(message) }),
+    }),
+  };
+  return {
+    sent,
+    exports: { Room },
+    waitUntil: () => {},
+    passThroughOnException: () => {},
+    props: {},
+  };
+}

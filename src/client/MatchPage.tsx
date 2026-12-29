@@ -21,10 +21,13 @@ import { OverChart } from './OverChart';
 import { Footer, MessagePage, SampleNotice, SiteBar } from './Page';
 import { parseStream } from './streams';
 import { teamStyle } from './teams';
-import { useApi, useSecondsSince } from './useApi';
+import { ageOf, useApi, useSecondsSince } from './useApi';
 
 export function MatchPage({ id }: { id: string }) {
-  const { data, receivedAt, failed, notFound } = useApi<MatchResponse>(`/api/matches/${id}`, 15);
+  const { data, receivedAt, failed, notFound } = useApi<MatchResponse>(`/api/matches/${id}`, 15, {
+    match: id,
+    merge: (old, match) => ({ ...old, match }),
+  });
   const sinceReceived = useSecondsSince(receivedAt);
   const match = data?.match;
 
@@ -49,7 +52,7 @@ export function MatchPage({ id }: { id: string }) {
     );
   }
 
-  const age = match.secondsSinceUpdate === null ? null : match.secondsSinceUpdate + sinceReceived;
+  const age = ageOf(match, sinceReceived);
   return (
     <>
       {data.sample && <SampleNotice />}
