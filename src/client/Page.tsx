@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 const LINKS = [
   ['/', 'Matches'],
   ['/table', 'Table'],
+  ['/stats', 'Stats'],
 ] as const;
 
 export function SiteBar() {

@@ -805,6 +805,158 @@ a {
   font-weight: 800;
 }
 
+/* Player stats */
+
+.stats {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+  padding-top: 24px;
+}
+
+.stats-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding: 0 var(--gutter);
+}
+
+.stats-tools label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.stats-tools select {
+  min-height: 44px;
+  min-width: 150px;
+  padding: 0 10px;
+  border: 1px solid #8a94a6;
+  border-radius: 3px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 400;
+}
+
+.switch {
+  display: flex;
+}
+
+.switch button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--ink);
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.switch button[aria-pressed="true"] {
+  background: var(--ink);
+  color: #fff;
+}
+
+.stats-scroll {
+  overflow-x: auto;
+  background: #fff;
+}
+
+.stats-table {
+  width: 100%;
+  /* Collapsed borders would not stay with the names while scrolling. */
+  border-spacing: 0;
+}
+
+.stats-table th,
+.stats-table td {
+  height: 52px;
+  padding: 4px 10px;
+  border-top: 1px solid var(--line);
+  text-align: right;
+  font-weight: 400;
+  white-space: nowrap;
+}
+
+.stats-table thead th {
+  height: 44px;
+  padding: 0;
+  border-top: 0;
+}
+
+.stats-table thead th:first-child {
+  padding-left: var(--gutter);
+  color: var(--quiet);
+  font-size: 14px;
+}
+
+.stats-table thead button {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: var(--quiet);
+  font: inherit;
+  font-size: 14px;
+  text-align: right;
+  cursor: pointer;
+}
+
+.stats-table thead button:hover {
+  color: var(--ink);
+}
+
+.stats-table [aria-sort] button {
+  box-shadow: inset 0 -3px var(--ink);
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* The names stay in view while the numbers scroll sideways. */
+.stats-table tr > :first-child {
+  position: sticky;
+  left: 0;
+  padding-left: var(--gutter);
+  background: #fff;
+  text-align: left;
+}
+
+.stats-table tbody th {
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.stats-table tbody th::before {
+  content: "";
+  position: absolute;
+  inset: 9px auto 9px 0;
+  width: 5px;
+  background: var(--team);
+}
+
+.stats-table tbody th .quiet {
+  display: block;
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.stats-table .sorted {
+  font-weight: 800;
+}
+
+.stats > .panel {
+  padding-inline: var(--gutter);
+}
+
 /* Buttons, for the admin and the scorers */
 
 .button {
@@ -1116,5 +1268,19 @@ fieldset legend {
 
   .group-table tr > :last-child {
     padding-right: 20px;
+  }
+
+  .stats {
+    padding: 32px var(--gutter) 8px;
+  }
+
+  .stats-tools,
+  .stats .tables-intro {
+    padding: 0;
+  }
+
+  .stats-table tr > :first-child,
+  .stats-table thead th:first-child {
+    padding-left: 20px;
   }
 }

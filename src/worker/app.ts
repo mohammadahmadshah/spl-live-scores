@@ -1,9 +1,10 @@
 import { type Context, Hono } from 'hono';
-import type { MatchesResponse, MatchResponse, TablesResponse } from '../shared/api';
+import type { MatchesResponse, MatchResponse, StatsResponse, TablesResponse } from '../shared/api';
 import { HistoryError } from '../shared/history';
 import { finishedMatches, MatchError } from '../shared/match';
 import { ScoringError } from '../shared/scoring';
 import { standings } from '../shared/standings';
+import { playerStats } from '../shared/stats';
 import { shareText } from '../shared/text';
 import type { ScoringResponse, SourceView } from '../shared/updates';
 import { hash, newToken, senderOf, sourceOf } from './access';
@@ -63,6 +64,12 @@ export function createApp() {
       ),
     }));
     return c.json({ sample, tables } satisfies TablesResponse);
+  });
+
+  app.get('/api/stats', async (c) => {
+    const store = createStore(c.env.DB);
+    const [sample, matches] = await Promise.all([store.isSample(), store.confirmedMatches()]);
+    return c.json({ sample, stats: playerStats(matches) } satisfies StatsResponse);
   });
 
   /** Who a private link belongs to, and whether it works yet. */
