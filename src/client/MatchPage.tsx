@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import type { MatchResponse } from '../shared/api';
 import {
   ballsLeftInOver,
+  type Freshness,
+  freshness,
   type InningsView,
-  isStale,
   type MatchView,
   overNumber,
 } from '../shared/match';
@@ -72,7 +73,8 @@ export function MatchPage({ id }: { id: string }) {
 function MatchHeader({ match, age }: { match: MatchView; age: number | null }) {
   const [first, second] = match.innings;
   const current = second ?? first;
-  const stale = isStale(match, age);
+  const trust = freshness(match, age);
+  const stale = trust === 'lost';
   const situation = situationText(match);
 
   if (!current) {
@@ -115,7 +117,7 @@ function MatchHeader({ match, age }: { match: MatchView; age: number | null }) {
             {main.team}
             <span className="visually-hidden"> v {opponentOf(match, main.team)}</span>
           </h1>
-          <StatusLabel match={match} stale={stale} />
+          <StatusLabel match={match} trust={trust} />
         </div>
         <p className={stale ? 'score stale' : 'score'}>
           <span className={main.wickets === 10 ? 'runs long' : 'runs'}>{scoreText(main)}</span>
@@ -124,6 +126,9 @@ function MatchHeader({ match, age }: { match: MatchView; age: number | null }) {
           </span>
         </p>
         {situation && <p className="situation">{situation}</p>}
+        {trust === 'behind' && age !== null && (
+          <p className="score-age">Score from {ageText(age)}</p>
+        )}
       </div>
       {stale && age !== null && (
         <p className="notice" role="status">
@@ -134,8 +139,8 @@ function MatchHeader({ match, age }: { match: MatchView; age: number | null }) {
   );
 }
 
-function StatusLabel({ match, stale }: { match: MatchView; stale: boolean }) {
-  if (stale) return <span className="label outline">Not updating</span>;
+function StatusLabel({ match, trust }: { match: MatchView; trust: Freshness }) {
+  if (trust === 'lost') return <span className="label outline">Not updating</span>;
   if (match.status === 'live') return <span className="label live">Live</span>;
   const text = {
     'innings-break': 'Innings break',

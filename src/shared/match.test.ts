@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest';
 import {
   ballsLeftInOver,
   finishedMatches,
-  isStale,
+  freshness,
   type MatchRecord,
   matchView,
   overNumber,
@@ -175,11 +175,12 @@ describe('a match from start to finish', () => {
   });
 });
 
-test('only a live score goes stale', () => {
-  expect(isStale({ status: 'live' }, 299)).toBe(false);
-  expect(isStale({ status: 'live' }, 301)).toBe(true);
-  expect(isStale({ status: 'live' }, null)).toBe(false);
-  expect(isStale({ status: 'innings-break' }, 900)).toBe(false);
+test('how far a score can be trusted', () => {
+  expect(freshness({ status: 'live' }, 119)).toBe('live');
+  expect(freshness({ status: 'live' }, 7 * 60)).toBe('behind');
+  expect(freshness({ status: 'live' }, 20 * 60)).toBe('lost');
+  expect(freshness({ status: 'live' }, null)).toBe('live');
+  expect(freshness({ status: 'innings-break' }, 9000)).toBe('live');
 });
 
 test('only confirmed results reach the table', () => {

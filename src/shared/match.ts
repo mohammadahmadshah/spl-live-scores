@@ -306,11 +306,24 @@ export function matchView(record: MatchRecord, now: Date = new Date()): MatchVie
   };
 }
 
-/** With no change for this long, a live score is probably out of date. */
-const STALE_AFTER_SECONDS = 5 * 60;
+/** Up to here a score is as good as live. A ball and its replay take less than this. */
+const FRESH_SECONDS = 2 * 60;
+/**
+ * Slow sources may only see the score every few minutes, and sometimes miss a turn. Beyond this,
+ * nobody is sending scores any more.
+ */
+const LOST_SECONDS = 20 * 60;
 
-export const isStale = ({ status }: Pick<MatchView, 'status'>, ageSeconds: number | null) =>
-  status === 'live' && ageSeconds !== null && ageSeconds > STALE_AFTER_SECONDS;
+export type Freshness = 'live' | 'behind' | 'lost';
+
+/** How far a score that is still moving can be trusted. */
+export function freshness(
+  { status }: Pick<MatchView, 'status'>,
+  ageSeconds: number | null,
+): Freshness {
+  if (status !== 'live' || ageSeconds === null || ageSeconds < FRESH_SECONDS) return 'live';
+  return ageSeconds < LOST_SECONDS ? 'behind' : 'lost';
+}
 
 /** The confirmed matches, in the form the points table needs. */
 export function finishedMatches(views: readonly MatchView[]): FinishedMatch[] {

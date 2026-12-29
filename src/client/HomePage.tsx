@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { MatchesResponse } from '../shared/api';
-import { isStale, type MatchView } from '../shared/match';
+import { freshness, type MatchView } from '../shared/match';
 import { formatOvers } from '../shared/scoring';
 import { ageText, scoreText, situationText } from '../shared/text';
 import { type Filters, filterQuery, readFilters, sortMatches } from './matchList';
@@ -155,6 +155,7 @@ function LiveMatch({ match, age }: { match: MatchView; age: number | null }) {
   const current = match.innings.at(-1);
   if (!current) return null;
   const other = match.innings.length > 1 ? match.innings[0] : undefined;
+  const trust = freshness(match, age);
   const waiting = match.teams.find((team) => team !== current.team);
   return (
     <li>
@@ -177,7 +178,8 @@ function LiveMatch({ match, age }: { match: MatchView; age: number | null }) {
                 : `Run rate ${current.runRate.toFixed(2)}`)}
           </span>
         </span>
-        {age !== null && isStale(match, age) && (
+        {age !== null && trust === 'behind' && <span>Score from {ageText(age)}</span>}
+        {age !== null && trust === 'lost' && (
           <span className="live-stale">Not updating. Last changed {ageText(age)}.</span>
         )}
       </a>
