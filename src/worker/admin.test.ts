@@ -173,6 +173,11 @@ describe('entering a finished match', () => {
     expect((await act({ type: 'super-over', winner: null })).status).toBe(200);
     expect(await result()).toBeUndefined();
     await act({ type: 'super-over', winner: 'Blues' });
+    // A scorecard does not change the score, so the winner stays.
+    const card = { type: 'card', batting: [], bowling: [], complete: false };
+    const update = { requestId: 'card', innings: 1, team: 'Blues', event: card };
+    expect((await call('POST', '/api/matches/1/scores', update)).status).toBe(200);
+    expect(await result()).toBe('Blues');
     // New scores need a new super over.
     await act({ type: 'result', innings });
     expect(await result()).toBeUndefined();

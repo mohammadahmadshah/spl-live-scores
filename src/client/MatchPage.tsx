@@ -8,7 +8,7 @@ import {
   type MatchView,
   overNumber,
 } from '../shared/match';
-import { BALLS_PER_OVER, type BallEvent, formatOvers, isFreeHit } from '../shared/scoring';
+import { BALLS_PER_OVER, type BallEvent, formatOvers } from '../shared/scoring';
 import { parseStream } from '../shared/streams';
 import {
   ageText,
@@ -197,7 +197,9 @@ function MatchBody({ match, age }: { match: MatchView; age: number | null }) {
         ))}
       </div>
       <div className="match-side">
-        {match.status === 'finished' && <Summary match={match} />}
+        {(match.status === 'finished' || match.status === 'super-over') && (
+          <Summary match={match} />
+        )}
         {playing && current && <ThisOver innings={current} match={match} age={age} />}
         {match.status !== 'finished' && <StreamLinks match={match} team={watching} />}
       </div>
@@ -299,7 +301,7 @@ function ThisOver({
         <h2>Over {overNumber(innings)}</h2>
         {thisOver.length > 0 && <span className="quiet">{overText(thisOver)}</span>}
       </div>
-      {isFreeHit(innings) && <p className="free-hit">Free hit next</p>}
+      {innings.freeHit && <p className="free-hit">Free hit next</p>}
       {unknown ? (
         <p className="quiet">The balls so far in this over were not recorded.</p>
       ) : (

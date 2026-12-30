@@ -35,10 +35,9 @@ export function replay(fixture: Fixture, changes: readonly Change[]): MatchRecor
   let confirmed = false;
 
   for (const change of changes) {
-    // The super over was decided for the scores as they were.
-    if (change.type === 'event' || change.type === 'undo' || change.type === 'result') {
-      superOverWinner = null;
-    }
+    // The super over was decided for the scores as they were. A scorecard does not change them.
+    const card = change.type === 'event' && change.event.type === 'card';
+    if (!card && ['event', 'undo', 'result'].includes(change.type)) superOverWinner = null;
     if (change.type === 'event') events.push(change);
     else if (change.type === 'undo') {
       if (!events.pop()) throw new HistoryError('There is nothing to undo.');

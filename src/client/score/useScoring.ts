@@ -41,7 +41,7 @@ function saveQueue(id: string, taps: Waiting[]) {
 export function useScoring(id: string, token: string | undefined) {
   const [data, setData] = useState<ScoringResponse | null>(null);
   const [failure, setFailure] = useState<RequestError | null>(null);
-  const [refused, setRefused] = useState<string | null>(null);
+  const [refused, setRefused] = useState<{ message: string; lost: number } | null>(null);
   const [waiting, setWaiting] = useState(() => readQueue(id));
   const [offline, setOffline] = useState(false);
   const queue = useRef(waiting);
@@ -94,8 +94,9 @@ export function useScoring(id: string, token: string | undefined) {
           continue;
         }
         // Refused. What came after it was tapped on top of a score that does not exist.
+        const lost = queue.current.filter(({ event }) => event.type !== 'undo').length;
         queue.current = [];
-        setRefused((error as Error).message);
+        setRefused({ message: (error as Error).message, lost });
         await reload();
       }
       saveQueue(id, queue.current);

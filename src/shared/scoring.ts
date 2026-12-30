@@ -88,6 +88,8 @@ export type InningsState = {
   extras: number;
   /** Deliveries in the current over, or the last one if it has just ended. Empty when not known. */
   thisOver: BallEvent[];
+  /** The next ball is a free hit. */
+  freeHit: boolean;
   /** `not-seen`: it is over, but the last score seen is not the final one. */
   end: 'all-out' | 'overs-complete' | 'target-reached' | 'not-seen' | null;
 };
@@ -115,8 +117,8 @@ export const DISMISSALS = ['bowled', 'caught', 'lbw', 'run out', 'stumped', 'hit
 export type Dismissal = (typeof DISMISSALS)[number];
 
 /** Whether the next ball is a free hit. It follows a no-ball, and a wide does not use it up. */
-export const isFreeHit = ({ thisOver }: Pick<InningsState, 'thisOver'>) =>
-  thisOver.findLast((ball) => ball.extra !== 'wide')?.extra === 'no-ball';
+const freeHitAfter = ({ extra }: BallEvent, before: boolean) =>
+  extra === 'no-ball' || (extra === 'wide' && before);
 
 /** How a batter can be out on this ball. */
 export function possibleDismissals(
@@ -147,6 +149,7 @@ export const emptyInnings = (): InningsState => ({
   balls: 0,
   extras: 0,
   thisOver: [],
+  freeHit: false,
   end: null,
 });
 
@@ -165,12 +168,19 @@ export function applyEvent(
       throw new ScoringError(`Overs must be between 0 and ${rules.overs}.`);
     }
     // Always allowed, even after the innings has ended, so a mistake can be fixed.
+    const thisOver = event.over && overFits(event.over, event) ? event.over : [];
+    // Correcting the runs does not use up a free hit.
+    const corrected = Boolean(event.correction) && balls === state.balls;
     return {
       runs,
       wickets,
       balls,
       extras: Math.min(state.extras, runs),
-      thisOver: event.over && overFits(event.over, event) ? event.over : [],
+      thisOver,
+      freeHit: thisOver.reduce(
+        (free, ball) => freeHitAfter(ball, free),
+        corrected && state.freeHit,
+      ),
       end: endOf({ runs, wickets, balls }, rules),
     };
   }
@@ -206,6 +216,7 @@ export function applyEvent(
     ...next,
     extras: state.extras + penalty + (runsAreExtras ? event.runs : 0),
     thisOver: overHasEnded ? [event] : [...state.thisOver, event],
+    freeHit: freeHitAfter(event, state.freeHit),
     end: endOf(next, rules),
   };
 }

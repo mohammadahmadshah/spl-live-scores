@@ -214,7 +214,8 @@ export function summariseOvers(events: readonly InningsEvent[], rules: InningsRu
   // The innings can end part way through an over. When it was only said to be over, what happened in
   // that over is not known.
   const { start, seen, index } = current;
-  if (state.end && events.at(-1)?.type !== 'end' && start && seen?.length) {
+  const last = events.findLast(({ type }) => type !== 'card');
+  if (state.end && last?.type !== 'end' && start && seen?.length) {
     const runs = state.runs - start.runs;
     const wickets = state.wickets - start.wickets;
     const adds = (list: number[]) => list.reduce((sum, value) => sum + value, 0);

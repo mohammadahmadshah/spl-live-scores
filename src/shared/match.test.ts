@@ -217,3 +217,9 @@ test('the over in which the match ends is kept', () => {
   // Set straight to the winning score, so nobody knows how it got there.
   expect(oversOf(set(4, 0, '1'), set(11, 0, '1.3'))).toEqual([]);
 });
+
+test('a scorecard added after the end does not repeat the last over', () => {
+  const card: InningsEvent = { type: 'card', batting: [], bowling: [], complete: false };
+  const list = overs(set(100, 3, '19'), ...balls(1, 1, 1, 1, 1), { type: 'end' }, card);
+  expect(list.filter(({ number }) => number === 20)).toHaveLength(1);
+});

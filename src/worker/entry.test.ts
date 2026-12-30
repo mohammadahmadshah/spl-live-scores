@@ -238,6 +238,7 @@ test('a wicket has to be possible on that ball', async () => {
   await send({ type: 'ball', runs: 0, extra: 'wide' });
   expect((await send(out('bowled'))).error).toContain('free hit');
   expect((await send(out())).error).toContain('free hit');
+  expect((await send(out('caught behind'))).error).toContain('free hit');
   expect((await send(out('run out'))).match.innings[0]).toMatchObject({ wickets: 1, balls: 1 });
   expect((await send(out('bowled'))).match.innings[0]).toMatchObject({ wickets: 2, balls: 2 });
   expect((await send(out('stumped', { extra: 'wide' }))).status).toBe(200);

@@ -1,37 +1,14 @@
 import type { CSSProperties } from 'react';
 import type { InningsView, MatchView } from '../shared/match';
+import { comparisonText, overAt } from '../shared/text';
 import { teamColour } from './teams';
-
-const overAt = (innings: InningsView | undefined, number: number) =>
-  innings?.overs.find((over) => over.number === number);
-
-const score = ({ runs, wickets }: { runs: number; wickets: number }) => `${runs}/${wickets}`;
-
-function heading({ status }: MatchView, first: InningsView, second: InningsView | undefined) {
-  const last = second?.overs.at(-1);
-  const then = last && overAt(first, last.number);
-  // Once the match is over the result says it all.
-  if (status === 'finished' || !second || !last || !then) {
-    return { title: 'Runs in each over', detail: null };
-  }
-  const lead = last.total.runs - then.total.runs;
-  const [ahead, behind] = lead > 0 ? [second.team, first.team] : [first.team, second.team];
-  const size = Math.abs(lead);
-  return {
-    title:
-      size === 0
-        ? 'Level on runs at this stage'
-        : `${ahead} are ${size} ${size === 1 ? 'run' : 'runs'} ahead of ${behind} at this stage`,
-    detail: `After ${last.number} ${last.number === 1 ? 'over' : 'overs'}: ${second.team} ${score(last.total)}, ${first.team} ${score(then.total)}`,
-  };
-}
 
 /** Runs in each over, with the two innings side by side. Hidden when no over is known. */
 export function OverChart({ match }: { match: MatchView }) {
   const [first, second] = match.innings.filter((innings) => innings.overs.length > 0);
   if (!first) return null;
 
-  const { title, detail } = heading(match, first, second);
+  const { title, detail } = comparisonText(first, second);
   const most = Math.max(15, ...match.innings.flatMap((i) => i.overs.map((over) => over.runs)));
   // The side batting now gets its full colour. The other is paler.
   const batting = second ?? first;

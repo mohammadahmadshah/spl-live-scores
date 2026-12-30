@@ -1,4 +1,4 @@
-import type { MatchView } from './match';
+import type { InningsView, MatchView } from './match';
 import { type BallEvent, formatOvers, isLegal } from './scoring';
 import { roundName } from './tournament';
 
@@ -69,5 +69,25 @@ export function shareText(match: MatchView): { title: string; description: strin
     description: [`${roundName(match)}: ${a} v ${b}`, situationText(match)]
       .filter(Boolean)
       .join('. '),
+  };
+}
+
+export const overAt = (innings: InningsView | undefined, number: number) =>
+  innings?.overs.find((over) => over.number === number);
+
+/** Heads the chart of runs in each over. Compares the sides only during the chase. */
+export function comparisonText(first: InningsView, second: InningsView | undefined) {
+  const last = second?.overs.at(-1);
+  const then = last && overAt(first, last.number);
+  if (!second || second.end || !last || !then) return { title: 'Runs in each over', detail: null };
+  const lead = last.total.runs - then.total.runs;
+  const [ahead, behind] = lead > 0 ? [second.team, first.team] : [first.team, second.team];
+  const at = ({ total }: typeof last) => `${total.runs}/${total.wickets}`;
+  return {
+    title:
+      lead === 0
+        ? 'Level on runs at this stage'
+        : `${ahead} are ${count(Math.abs(lead), 'run')} ahead of ${behind} at this stage`,
+    detail: `After ${count(last.number, 'over')}: ${second.team} ${at(last)}, ${first.team} ${at(then)}`,
   };
 }

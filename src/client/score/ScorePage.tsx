@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { afterBall, type Crease } from '../../shared/crease';
 import { type MatchView, overNumber } from '../../shared/match';
 import {
@@ -6,7 +6,6 @@ import {
   type BallEvent,
   type Extra,
   formatOvers,
-  isFreeHit,
   parseOvers,
   possibleDismissals,
 } from '../../shared/scoring';
@@ -96,6 +95,13 @@ function Scoring({
   const target = isSecond ? (match.target ?? undefined) : undefined;
   const now = withWaiting(saved, waiting, { overs: match.overs, target });
   const crease = creases.at(-1) ?? NOBODY;
+  // Balls that were refused never happened, so nobody changed ends.
+  const handled = useRef(refused);
+  useEffect(() => {
+    if (!refused || refused === handled.current) return;
+    handled.current = refused;
+    setCreases((old) => old.slice(0, Math.max(1, old.length - refused.lost)));
+  }, [refused]);
   useEffect(() => saveCreases(match.id, isSecond, creases), [match.id, isSecond, creases]);
   const someoneElse = scoredBy && !scoredBy.you ? scoredBy.name : null;
   const innings = isSecond ? 2 : 1;
@@ -152,7 +158,7 @@ function Scoring({
   const stream = parseStream(match.streams[team]);
   const chips = now.thisOver.slice(-8);
   const doing = EXTRAS.find(([key]) => key === extra)?.[1].toLowerCase();
-  const freeHit = isFreeHit(now);
+  const freeHit = now.freeHit;
 
   return (
     <div className="scoring" style={teamStyle(team)}>
@@ -178,7 +184,7 @@ function Scoring({
 
       {refused && (
         <p className="problem" role="alert">
-          {refused}
+          {refused.message}
         </p>
       )}
       {someoneElse ? (
@@ -295,7 +301,10 @@ function Scoring({
                   <button
                     type="button"
                     className="pad-cancel"
-                    onClick={() => setBattingFirst(null)}
+                    onClick={() => {
+                      setBattingFirst(null);
+                      setCreases([NOBODY]);
+                    }}
                   >
                     {team} are not batting first
                   </button>
