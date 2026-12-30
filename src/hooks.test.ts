@@ -109,3 +109,31 @@ test('a branch without the latest develop is reported', () => {
   git('checkout', '-q', 'feature');
   expect(report()).toContain('does not have the latest develop');
 });
+
+test('packages that are not all there are reported', () => {
+  writeFileSync(
+    join(repo, 'package.json'),
+    JSON.stringify({ scripts: { check: 'exit 0' }, dependencies: { 'not-installed': '1.0.0' } }),
+  );
+  expect(report()).toContain('packages could not be installed');
+});
+
+test('a develop that cannot be fetched or compared is reported', () => {
+  git('checkout', '-q', '--orphan', 'empty');
+  expect(report()).toContain('Could not check whether this branch has the latest develop');
+  git('remote', 'set-url', 'origin', join(folder, 'nowhere.git'));
+  expect(report()).toContain('Could not get the latest develop');
+});
+
+test('a clone with little history gets the rest before it answers', () => {
+  git('checkout', '-q', '-b', 'feature');
+  for (const name of ['one', 'two']) {
+    writeFileSync(join(repo, name), name);
+    commit(name);
+  }
+  git('push', '-q', 'origin', 'feature');
+  const origin = `file://${join(folder, 'origin.git')}`;
+  repo = join(folder, 'shallow');
+  spawnSync('git', ['clone', '-q', '--depth', '1', '-b', 'feature', origin, repo]);
+  expect(report()).toContain('all in place');
+});
