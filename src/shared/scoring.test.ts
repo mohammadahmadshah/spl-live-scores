@@ -231,6 +231,8 @@ describe('free hits', () => {
     const corrected = (overs: string): InningsEvent =>
       ({ ...set(9, 0, overs), correction: true }) as InningsEvent;
     expect(over(ball(1), noBall, corrected('0.1'))).toBe(true);
+    // Somebody else takes over at the same score.
+    expect(over(ball(1), noBall, corrected('0.1'), set(9, 0, '0.1'))).toBe(true);
     expect(over(ball(1), noBall, corrected('0.2'))).toBe(false);
   });
 

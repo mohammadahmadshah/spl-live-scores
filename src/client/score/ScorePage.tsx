@@ -33,19 +33,20 @@ const isSecondInnings = ({ innings: [first, second] }: MatchView) => Boolean(sec
 const creaseKey = (id: string, second: boolean) => `crease-${id}-${second ? 2 : 1}`;
 
 /** Read again when the phone loads the page in the middle of an over. */
-function readCreases(id: string, second: boolean): Crease[] {
+function readCreases(id: string, second: boolean, team: string | null): Crease[] {
   try {
-    const saved: unknown = JSON.parse(localStorage.getItem(creaseKey(id, second)) ?? '[]');
-    if (Array.isArray(saved) && saved.length > 0) return saved as Crease[];
+    const saved = JSON.parse(localStorage.getItem(creaseKey(id, second)) ?? 'null');
+    if (saved?.team === team && saved.creases.length > 0) return saved.creases;
   } catch {
     // Private browsing, or nothing useful was saved.
   }
   return [NOBODY];
 }
 
-function saveCreases(id: string, second: boolean, creases: Crease[]) {
+function saveCreases(id: string, second: boolean, team: string | null, creases: Crease[]) {
+  if (!team) return;
   try {
-    localStorage.setItem(creaseKey(id, second), JSON.stringify(creases));
+    localStorage.setItem(creaseKey(id, second), JSON.stringify({ team, creases }));
   } catch {
     // Private browsing. The names are only lost if the page loads again.
   }
@@ -82,27 +83,33 @@ function Scoring({
   data: ScoringResponse;
   scoring: ReturnType<typeof useScoring>;
 }) {
-  const [battingFirst, setBattingFirst] = useState<string | null>(null);
+  // Balls that have not arrived yet already say who is batting.
+  const [battingFirst, setBattingFirst] = useState(waiting[0]?.team ?? null);
   const [extra, setExtra] = useState<Extra | null>(null);
   const [wicket, setWicket] = useState(false);
   const [setting, setSetting] = useState(false);
-  const [creases, setCreases] = useState(() => readCreases(match.id, isSecondInnings(match)));
 
   const [first, second] = match.innings;
   const isSecond = isSecondInnings(match);
   const saved = isSecond ? second : first;
   const team = isSecond && first ? opponentOf(match, first.team) : (first?.team ?? battingFirst);
+  const [creases, setCreases] = useState(() => readCreases(match.id, isSecond, team));
   const target = isSecond ? (match.target ?? undefined) : undefined;
   const now = withWaiting(saved, waiting, { overs: match.overs, target });
   const crease = creases.at(-1) ?? NOBODY;
   // Balls that were refused never happened, so nobody changed ends.
-  const handled = useRef(refused);
+  const handled = useRef<typeof refused>(null);
+  const beforeUndo = useRef(creases);
   useEffect(() => {
     if (!refused || refused === handled.current) return;
     handled.current = refused;
-    setCreases((old) => old.slice(0, Math.max(1, old.length - refused.lost)));
+    if (refused.undo) setCreases(beforeUndo.current);
+    else setCreases((old) => old.slice(0, Math.max(1, old.length - refused.lost)));
   }, [refused]);
-  useEffect(() => saveCreases(match.id, isSecond, creases), [match.id, isSecond, creases]);
+  useEffect(
+    () => saveCreases(match.id, isSecond, team, creases),
+    [match.id, isSecond, team, creases],
+  );
   const someoneElse = scoredBy && !scoredBy.you ? scoredBy.name : null;
   const innings = isSecond ? 2 : 1;
 
@@ -116,7 +123,10 @@ function Scoring({
               key={name}
               type="button"
               className="button"
-              onClick={() => setBattingFirst(name)}
+              onClick={() => {
+                setBattingFirst(name);
+                setCreases(readCreases(match.id, false, name));
+              }}
             >
               {name}
             </button>
@@ -324,9 +334,13 @@ function Scoring({
               onClick={() => {
                 // Before the first ball of the chase, this takes back the last one of the innings
                 // before it.
-                if (isSecond && !second) {
-                  saveCreases(match.id, false, withoutLast(readCreases(match.id, false)));
-                } else setCreases(withoutLast);
+                if (isSecond && first && !second) {
+                  const before = readCreases(match.id, false, first.team);
+                  saveCreases(match.id, false, first.team, withoutLast(before));
+                } else {
+                  beforeUndo.current = creases;
+                  setCreases(withoutLast);
+                }
                 send({ event: { type: 'undo' } });
               }}
             >

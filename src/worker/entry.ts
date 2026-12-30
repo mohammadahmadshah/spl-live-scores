@@ -76,7 +76,7 @@ function checkWicket(event: InningsEvent, now: InningsView | undefined) {
   const possible = possibleDismissals(event.extra, freeHit);
   if (how && possible.includes(how)) return;
   const ball = freeHit ? 'a free hit' : event.extra === 'no-ball' ? 'a no-ball' : null;
-  if (ball && /^(obstruct|hit (the )?ball twice)/i.test(event.howOut ?? '')) return;
+  if (ball && /^(run out|obstruct|hit (the )?ball twice)/i.test(event.howOut ?? '')) return;
   if (ball) throw new Implausible(`On ${ball} the batter can only be run out.`);
   if (how) throw new Implausible(`A batter cannot be out ${how} on a ${event.extra}.`);
 }

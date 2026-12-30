@@ -8,7 +8,7 @@ export function OverChart({ match }: { match: MatchView }) {
   const [first, second] = match.innings.filter((innings) => innings.overs.length > 0);
   if (!first) return null;
 
-  const { title, detail } = comparisonText(first, second);
+  const { title, detail } = comparisonText(match, first, second);
   const most = Math.max(15, ...match.innings.flatMap((i) => i.overs.map((over) => over.runs)));
   // The side batting now gets its full colour. The other is paler.
   const batting = second ?? first;

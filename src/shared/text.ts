@@ -76,10 +76,15 @@ export const overAt = (innings: InningsView | undefined, number: number) =>
   innings?.overs.find((over) => over.number === number);
 
 /** Heads the chart of runs in each over. Compares the sides only during the chase. */
-export function comparisonText(first: InningsView, second: InningsView | undefined) {
+export function comparisonText(
+  { status }: Pick<MatchView, 'status'>,
+  first: InningsView,
+  second: InningsView | undefined,
+) {
   const last = second?.overs.at(-1);
   const then = last && overAt(first, last.number);
-  if (!second || second.end || !last || !then) return { title: 'Runs in each over', detail: null };
+  if (!second || status !== 'live' || !last || !then)
+    return { title: 'Runs in each over', detail: null };
   const lead = last.total.runs - then.total.runs;
   const [ahead, behind] = lead > 0 ? [second.team, first.team] : [first.team, second.team];
   const at = ({ total }: typeof last) => `${total.runs}/${total.wickets}`;

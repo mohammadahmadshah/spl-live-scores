@@ -12,6 +12,9 @@ import { RequestError, request } from '../request';
 
 type Waiting = Omit<ScoreUpdate, 'requestId'> & { requestId: string };
 
+/** `lost` is how many taps did not count. */
+type Refusal = { message: string; lost: number; undo: boolean };
+
 const RETRY = 3000;
 /** Older than this, the match has moved on without them. */
 const KEEP_FOR = 6 * 60 * 60 * 1000;
@@ -41,7 +44,7 @@ function saveQueue(id: string, taps: Waiting[]) {
 export function useScoring(id: string, token: string | undefined) {
   const [data, setData] = useState<ScoringResponse | null>(null);
   const [failure, setFailure] = useState<RequestError | null>(null);
-  const [refused, setRefused] = useState<{ message: string; lost: number } | null>(null);
+  const [refused, setRefused] = useState<Refusal | null>(null);
   const [waiting, setWaiting] = useState(() => readQueue(id));
   const [offline, setOffline] = useState(false);
   const queue = useRef(waiting);
@@ -94,9 +97,10 @@ export function useScoring(id: string, token: string | undefined) {
           continue;
         }
         // Refused. What came after it was tapped on top of a score that does not exist.
-        const lost = queue.current.filter(({ event }) => event.type !== 'undo').length;
+        const lost = queue.current.length;
+        const undo = next.event.type === 'undo';
         queue.current = [];
-        setRefused({ message: (error as Error).message, lost });
+        setRefused({ message: (error as Error).message, lost, undo });
         await reload();
       }
       saveQueue(id, queue.current);

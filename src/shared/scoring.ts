@@ -169,18 +169,15 @@ export function applyEvent(
     }
     // Always allowed, even after the innings has ended, so a mistake can be fixed.
     const thisOver = event.over && overFits(event.over, event) ? event.over : [];
-    // Correcting the runs does not use up a free hit.
-    const corrected = Boolean(event.correction) && balls === state.balls;
+    // Without the over, a free hit is still to come as long as no other ball has counted.
+    const waiting = thisOver.length === 0 && balls === state.balls && state.freeHit;
     return {
       runs,
       wickets,
       balls,
       extras: Math.min(state.extras, runs),
       thisOver,
-      freeHit: thisOver.reduce(
-        (free, ball) => freeHitAfter(ball, free),
-        corrected && state.freeHit,
-      ),
+      freeHit: thisOver.reduce((free, ball) => freeHitAfter(ball, free), waiting),
       end: endOf({ runs, wickets, balls }, rules),
     };
   }

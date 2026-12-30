@@ -97,24 +97,27 @@ test('link previews', () => {
 });
 
 test('the sides are compared only during the chase', () => {
-  const heading = (...second: ReturnType<typeof total>) => {
+  const compare = (second: ReturnType<typeof total>, more: Partial<MatchRecord> = {}) => {
     const first = [...total(8, 1, '1'), ...total(150, 5, '20')];
     const view = match({
       innings: [
         { team: 'Reds', events: first },
         { team: 'Blues', events: second },
       ],
+      ...more,
     });
     const [a, b] = view.innings;
     if (!a) throw new Error('No innings');
-    return comparisonText(a, b);
+    return comparisonText(view, a, b);
   };
+  const heading = (...second: ReturnType<typeof total>) => compare(second);
   expect(heading(...total(12, 0, '1'))).toEqual({
     title: 'Blues are 4 runs ahead of Reds at this stage',
     detail: 'After 1 over: Blues 12/0, Reds 8/1',
   });
   expect(heading(...total(8, 0, '1')).title).toContain('Level');
   const plain = { title: 'Runs in each over', detail: null };
+  expect(compare(total(12, 0, '1'), { noResult: true })).toEqual(plain);
   // Won, lost, and level with a super over to come.
   expect(heading(...total(12, 0, '1'), ...total(151, 2, '18'))).toEqual(plain);
   expect(heading(...total(12, 0, '1'), ...total(120, 10, '18'))).toEqual(plain);
