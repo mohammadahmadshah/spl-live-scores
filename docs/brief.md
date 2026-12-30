@@ -53,7 +53,7 @@ player stats. All of it fills in from match data.
 - **Scorers** need no account. The admin sends a private link, or approves
   someone who asks.
 - **Nothing waits unseen:** a finished match counts in the table, the stats and
-  the knockouts straight away, and the pages name the results that no admin has
+  the knockouts straight away, and the pages say which results no admin has
   confirmed yet. Confirming closes the score. The owner decided this on 30
   December 2026, because approved squads stay hidden on the SPL website.
 - **Design:** the owner approved the current direction "for now" on 29 December
