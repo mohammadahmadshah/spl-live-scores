@@ -1,0 +1,240 @@
+.choose {
+  margin: 8px calc(var(--gutter) * -1) 0;
+}
+
+.scoring {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+  padding-bottom: 24px;
+  /* A quick double tap means two balls, not zooming in. */
+  touch-action: manipulation;
+}
+
+.scoring button {
+  touch-action: manipulation;
+}
+
+.scoring-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 4px 20px 16px;
+  background: var(--team);
+  color: #fff;
+}
+
+.scoring-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 15px;
+}
+
+.scoring-top a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: #fff;
+}
+
+.scoring-score {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.scoring h1 {
+  font-size: 18px;
+  line-height: 1.2;
+}
+
+.scoring-runs {
+  margin-top: 8px;
+  font-size: 54px;
+  line-height: 0.85;
+  font-weight: 800;
+  font-stretch: 84%;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.scoring-score > p {
+  text-align: right;
+  font-size: 14px;
+}
+
+.scoring-score strong {
+  display: block;
+  font-size: 26px;
+  line-height: 1.1;
+}
+
+.scoring-over {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 60px;
+  padding: 0 20px;
+  overflow: hidden;
+  background: #fff;
+}
+
+.chip {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  height: 36px;
+  padding: 0 6px;
+  background: var(--chip);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.chip.boundary {
+  background: var(--team);
+  color: #fff;
+}
+
+.chip.wicket {
+  background: var(--ink);
+  color: #fff;
+}
+
+.pad {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 20px 6px;
+}
+
+.pad button,
+.scoring-tools button {
+  border: 1px solid #8a94a6;
+  border-radius: 4px;
+  background: #fff;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.pad-runs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.pad .pad-run {
+  height: clamp(68px, 12dvh, 104px);
+  border: 0;
+  font-size: 32px;
+  font-weight: 700;
+}
+
+.pad .pad-run.big {
+  background: var(--team);
+  color: #fff;
+}
+
+.pad .pad-run:active {
+  background: var(--gold);
+  color: var(--on-gold);
+}
+
+.pad-extras {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.how-out .pad-extras {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.how-out .two-wide {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.how-out {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pad-extras button {
+  min-height: 52px;
+  padding: 0 4px;
+  font-size: 15px;
+}
+
+.pad .pad-wicket {
+  min-height: 58px;
+  border-color: var(--ink);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.pad .pad-extras button[aria-pressed="true"] {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: var(--on-gold);
+}
+
+.pad .pad-wicket[aria-pressed="true"] {
+  background: var(--ink);
+  color: #fff;
+}
+
+.scoring-tools {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 10px 20px 16px;
+}
+
+.scoring-tools button {
+  min-height: 52px;
+  border: 0;
+  background: #d5dbe6;
+  font-weight: 700;
+}
+
+.scoring-tools button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.scoring .panel {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 16px 20px 18px;
+}
+
+.scoring .panel > :not(.button) {
+  width: 100%;
+}
+
+.players summary h2 {
+  display: inline;
+}
+
+.players[open] > :not(summary) {
+  margin-top: 12px;
+}
+
+.players .missing {
+  border-color: var(--gold);
+  outline: 2px solid var(--gold);
+}
+
+.scoring .stream-link {
+  padding-inline: 20px;
+}

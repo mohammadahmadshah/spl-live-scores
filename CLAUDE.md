@@ -4,13 +4,22 @@ Read `docs/brief.md` before starting any task.
 
 ## Workflow
 
-- Work from GitHub issues, one issue per branch and one pull request per issue.
-- Never push to `main` and never merge a pull request. The owner merges.
-- Never deploy without the owner's explicit OK.
-- Do not start work ahead of the agreed step. If an issue is unclear, ask in it.
+- **Start from `develop`, not `main`.** `main` can be far behind. Branch from the
+  latest `develop` and open pull requests against `develop`.
+- Work from the open GitHub issues, one issue per branch and one pull request per
+  issue. Create an issue before starting work that has none.
+- Keep going through agreed issues without asking at every step. Stop when
+  something needs the owner: a decision, access, or a question in the brief.
+- Merge into `develop` through a pull request once its checks pass. Never push to
+  it directly. Then close the issue, because GitHub only does that for `main`.
+- Never push to `main` and never merge into it. Only the owner does.
+- Never put anything online, or change the online database, without the owner's
+  explicit OK.
 - Push work in progress before ending a session.
 - In the pull request, say what changed, how it was tested and what was not
   tested.
+- Change `docs/brief.md` only when a decision or a fact in it changes. Do not add
+  other planning documents.
 
 ## This repository is public
 
@@ -26,11 +35,14 @@ Read `docs/brief.md` before starting any task.
 - Validate on the server. Never trust the client for scores or permissions.
 - Store balls as an integer: 11.2 overs is 68 balls.
 - Never connect to the live SPL website's database.
-- Run the type check, linter, tests and build before opening a pull request.
+- Run `npm run check` before opening a pull request.
+- For a change to a screen, also use it in a browser as the person it is for:
+  viewer, scorer or admin. Passing tests are not enough to call it done.
 
 ## Design
 
-- The owner approves the design direction before screens are built.
+- The current direction is approved. Ask the owner before changing it, and show
+  new kinds of screens before building them.
 - It should be recognisably SPL but look like a professional sports product. Do
   not copy the current SPL website's styling.
 - Avoid the generic AI look: gradients, glows, identical rounded cards, emoji as

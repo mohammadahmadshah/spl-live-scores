@@ -1,0 +1,142 @@
+/** The one way a score gets in, whoever sends it. */
+import type { Change, TeamSide } from '../shared/history';
+import type { InningsView, MatchView } from '../shared/match';
+import { formatOvers, type InningsEvent, type SetEvent } from '../shared/scoring';
+import type { ScoreUpdate } from '../shared/updates';
+import { ADMIN, type Current, type Store } from './store';
+
+export type Sender =
+  | { role: 'admin'; sourceId: null; name: string }
+  | { role: 'scorer' | 'reader'; sourceId: number; name: string };
+
+/** Somebody else is scoring, or the match is closed. */
+export class Conflict extends Error {}
+/** Quicker than anyone gets through a ball. */
+const SECONDS_PER_BALL = 10;
+
+/** A reading that cannot be right. */
+export class Implausible extends Error {}
+
+const sameScore = (a: InningsView, b: SetEvent) =>
+  a.runs === b.runs && a.wickets === b.wickets && a.balls === b.balls;
+
+/** An automatic reading may only move the score the way cricket does. */
+function checkReading(event: InningsEvent, now: InningsView | undefined) {
+  if (event.type !== 'set') return;
+  const before = now ?? { runs: 0, wickets: 0, balls: 0, end: null };
+  if (before.end) throw new Implausible('This innings has ended.');
+  const balls = event.balls - before.balls;
+  const runs = event.runs - before.runs;
+  const wickets = event.wickets - before.wickets;
+  // A few wides or no-balls add runs without adding a ball.
+  const possible =
+    balls >= 0 && runs >= 0 && wickets >= 0 && runs <= 7 * (balls + 3) && wickets <= balls + 2;
+  if (!possible) {
+    throw new Implausible(
+      `${event.runs}/${event.wickets} cannot follow ${before.runs}/${before.wickets}.`,
+    );
+  }
+}
+
+/** A typed in scorecard has to agree with the score it belongs to. */
+function checkCard(event: InningsEvent, now: InningsView | undefined) {
+  if (event.type !== 'card') return;
+  if (!now) throw new Implausible('Enter the score of this innings first.');
+  const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+  const runs = sum(event.batting.map((entry) => entry.runs));
+  const out = event.batting.filter((entry) => entry.out).length;
+  const balls = sum(event.bowling.map((entry) => entry.balls));
+  if (runs > now.runs)
+    throw new Implausible(`The batters have ${runs} runs, but the score is ${now.runs}.`);
+  if (out > now.wickets)
+    throw new Implausible(`The card shows ${out} out, but the score has ${now.wickets} wickets.`);
+  if (!event.complete) return;
+  if (out < now.wickets) {
+    throw new Implausible(`The score has ${now.wickets} wickets, but the card shows ${out} out.`);
+  }
+  // The very last ball of an innings is sometimes not in the score.
+  if (Math.abs(balls - now.balls) > 1) {
+    throw new Implausible(
+      `The bowlers have ${formatOvers(balls)} overs, but ${formatOvers(now.balls)} were bowled.`,
+    );
+  }
+}
+
+const sideOf = (view: MatchView, team: string): TeamSide => {
+  if (team === view.teams[0]) return 'a';
+  if (team === view.teams[1]) return 'b';
+  throw new Implausible(`${team} is not in this match.`);
+};
+
+const other = (side: TeamSide): TeamSide => (side === 'a' ? 'b' : 'a');
+
+function decide(update: ScoreUpdate, sender: Sender, { view, controller }: Current): Change[] {
+  const { event } = update;
+  if (view.confirmed && sender.role !== 'admin') {
+    throw new Conflict('The result is confirmed, so the score is closed.');
+  }
+  if (sender.role === 'reader' && controller !== null) {
+    throw new Conflict('A person is scoring this match.');
+  }
+  const mine = sender.sourceId ?? ADMIN;
+  if (sender.role !== 'reader' && controller !== null && controller !== mine && !update.takeOver) {
+    throw new Conflict('Someone else is scoring this match.');
+  }
+  if (event.type === 'undo') {
+    if (sender.role === 'reader') throw new Conflict('A reader cannot undo.');
+    return [{ type: 'undo' }];
+  }
+
+  const [first, second] = view.innings;
+  const innings = update.innings ?? (second || first?.end ? 2 : 1);
+  const now = innings === 1 ? first : second;
+  const changes: Change[] = [];
+  let team: TeamSide;
+  if (now) team = sideOf(view, now.team);
+  else if (innings === 2 && first) team = other(sideOf(view, first.team));
+  else if (update.team) team = sideOf(view, update.team);
+  else throw new Implausible('Say which team is batting.');
+  if (update.team && sideOf(view, update.team) !== team) {
+    throw new Implausible(`${update.team} are not batting in this innings.`);
+  }
+
+  checkCard(event, now);
+  if (sender.role === 'reader') {
+    if (innings === 1 && second) throw new Implausible('The first innings has ended.');
+    // The bar never shows how the first innings ended. The second one starting says that it did.
+    // Past its first overs, the other team has to be named, the score has to have gone back, and
+    // there has to have been time to bowl it.
+    if (innings === 2 && first && !first.end) {
+      const since = view.secondsSinceUpdate ?? 0;
+      const possible =
+        event.type === 'set' &&
+        (event.balls <= 12 ||
+          (update.team !== undefined &&
+            event.balls < first.balls &&
+            event.runs < first.runs &&
+            since >= event.balls * SECONDS_PER_BALL));
+      if (!possible) {
+        throw new Implausible('The second innings cannot have started yet.');
+      }
+      const side = sideOf(view, first.team);
+      changes.push({
+        type: 'event',
+        innings: 1,
+        team: side,
+        event: { type: 'end', assumed: true },
+      });
+    }
+    checkReading(event, now);
+    if (event.type === 'set' && now && sameScore(now, event)) return [];
+    if (event.type === 'end') event.assumed = true;
+  }
+  changes.push({ type: 'event', innings, team, event });
+  return changes;
+}
+
+export const enterScore = (store: Store, matchId: number, update: ScoreUpdate, sender: Sender) =>
+  store.change(matchId, sender, (current) => decide(update, sender, current), {
+    requestId: update.requestId,
+    // A person who scores takes the match over, and automatic readings stop.
+    takeControl: sender.role !== 'reader',
+  });

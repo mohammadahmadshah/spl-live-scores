@@ -1,0 +1,73 @@
+import type { MatchView } from './match';
+import { type BallEvent, formatOvers, isLegal } from './scoring';
+import { roundName } from './tournament';
+
+/** Wording shared by the pages and the link previews. */
+
+const count = (value: number, noun: string) => `${value} ${noun}${value === 1 ? '' : 's'}`;
+
+export const scoreText = ({ runs, wickets }: { runs: number; wickets: number }) =>
+  wickets === 10 ? `${runs} all out` : `${runs}/${wickets}`;
+
+/** What goes in the ball strip: "4", "W", "2Wd", "1Lb". */
+export function ballText({ runs, extra, wicket }: BallEvent): string {
+  const labels = { wide: 'Wd', 'no-ball': 'Nb', bye: 'B', 'leg-bye': 'Lb' };
+  const out = wicket ? 'W' : '';
+  if (!extra) return wicket ? (runs ? `${runs}W` : 'W') : String(runs);
+  const total = extra === 'wide' || extra === 'no-ball' ? runs + 1 : runs;
+  return `${total > 1 || extra === 'bye' || extra === 'leg-bye' ? total : ''}${labels[extra]}${out}`;
+}
+
+export function overText(balls: readonly BallEvent[]) {
+  const runs = balls.reduce((sum, ball) => sum + ball.runs + (isLegal(ball) ? 0 : 1), 0);
+  const wickets = balls.filter((ball) => ball.wicket).length;
+  return count(runs, 'run') + (wickets ? `, ${count(wickets, 'wicket')}` : '');
+}
+
+export function ageText(seconds: number): string {
+  if (seconds < 5) return 'just now';
+  if (seconds < 60) return `${seconds} seconds ago`;
+  if (seconds < 3600) return `${count(Math.floor(seconds / 60), 'minute')} ago`;
+  if (seconds < 86400) return `${count(Math.floor(seconds / 3600), 'hour')} ago`;
+  return `${count(Math.floor(seconds / 86400), 'day')} ago`;
+}
+
+export const opponentOf = ({ teams: [a, b] }: MatchView, team: string) => (team === a ? b : a);
+
+/** One line that says where the match stands. Null when the score alone says it. */
+export function situationText(match: MatchView): string | null {
+  const [first, second] = match.innings;
+  if (match.noResult) return 'No result';
+  if (match.result) {
+    const { team } = match.result;
+    if ('bySuperOver' in match.result) return `${team} won the super over`;
+    return 'byRuns' in match.result
+      ? `${team} won by ${count(match.result.byRuns, 'run')}`
+      : `${team} won by ${count(match.result.byWickets, 'wicket')}`;
+  }
+  if (match.status === 'finished') return 'The final score was not seen';
+  if (match.status === 'super-over') return 'Scores level. Super over to come.';
+  if (match.status === 'innings-break' && first && match.target !== null) {
+    const rate = (match.target / match.overs).toFixed(2);
+    return `${opponentOf(match, first.team)} need ${match.target} to win, at ${rate} an over`;
+  }
+  if (match.chase && second) {
+    const { runs, balls } = match.chase;
+    return `${second.team} need ${count(runs, 'run')} from ${count(balls, 'ball')}`;
+  }
+  return null;
+}
+
+/** Title and description for a shared link. */
+export function shareText(match: MatchView): { title: string; description: string } {
+  const [a, b] = match.teams;
+  const scores = match.innings
+    .map((innings) => `${innings.team} ${scoreText(innings)} (${formatOvers(innings.balls)})`)
+    .join(', ');
+  return {
+    title: scores || `${a} v ${b}`,
+    description: [`${roundName(match)}: ${a} v ${b}`, situationText(match)]
+      .filter(Boolean)
+      .join('. '),
+  };
+}

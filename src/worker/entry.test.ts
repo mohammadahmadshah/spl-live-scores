@@ -1,0 +1,248 @@
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import type { MatchResponse } from '../shared/api';
+import type { InningsEvent } from '../shared/scoring';
+import type { ScoreUpdate } from '../shared/updates';
+import { hash, newToken } from './access';
+import { createApp } from './app';
+import { createStore, type SourceKind, type Store } from './store';
+import { testContext, testDatabase } from './testing';
+
+const app = createApp();
+let DB: ReturnType<typeof testDatabase>;
+let store: Store;
+let requests = 0;
+let context: ReturnType<typeof testContext>;
+
+beforeEach(async () => {
+  DB = testDatabase();
+  context = testContext();
+  store = createStore(DB);
+  await store.saveTeam(null, { name: 'Reds', group: 'A', squad: [] });
+  await store.saveTeam(null, { name: 'Blues', group: 'A', squad: [] });
+  const fixture = {
+    stage: 'group' as const,
+    group: 'A',
+    teamA: 1,
+    teamB: 2,
+    overs: 20,
+    startsAt: null,
+  };
+  await store.saveFixture(null, { ...fixture, streamA: null, streamB: null });
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+async function source(kind: SourceKind, name: string) {
+  const token = newToken();
+  const { id } = await store.addSource(kind, name, await hash(token), 'active');
+  const send = async (event: ScoreUpdate['event'], more: object = {}, match = 1) => {
+    const response = await app.request(
+      `/api/matches/${match}/scores`,
+      {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ requestId: `r${requests++}`, team: 'Reds', event, ...more }),
+      },
+      { DB },
+      context,
+    );
+    const body = (await response.json()) as MatchResponse & { error?: string };
+    return { status: response.status, ...body };
+  };
+  return { id, send };
+}
+const set = (runs: number, wickets: number, balls: number, more = {}): InningsEvent => ({
+  type: 'set',
+  runs,
+  wickets,
+  balls,
+  ...more,
+});
+
+describe('access', () => {
+  test('nothing gets in without a working link', async () => {
+    const post = (headers = {}) =>
+      app.request(
+        '/api/matches/1/scores',
+        { method: 'POST', headers, body: '{}' },
+        { DB },
+        context,
+      );
+    expect((await post()).status).toBe(401);
+    expect((await post({ Authorization: `Bearer ${newToken()}` })).status).toBe(401);
+    const { id, send } = await source('scorer', 'Sam');
+    expect((await send({ type: 'ball', runs: 1 })).status).toBe(200);
+    await store.setSourceStatus(id, 'off');
+    expect((await send({ type: 'ball', runs: 1 })).status).toBe(401);
+  });
+
+  test('a waiting scorer cannot score yet', async () => {
+    const { id, send } = await source('scorer', 'Sam');
+    await store.setSourceStatus(id, 'requested');
+    expect((await send({ type: 'ball', runs: 1 })).status).toBe(401);
+  });
+});
+
+test('refuses what it cannot read', async () => {
+  const { send } = await source('scorer', 'Sam');
+  for (const event of [
+    { type: 'ball', runs: -1 },
+    { type: 'ball', runs: 1.5 },
+    { type: 'ball', runs: 1, extra: 'magic' },
+    { type: 'nope' },
+    { type: 'set', runs: 10, wickets: 11, balls: 6 },
+    { type: 'set', runs: 10, wickets: 1, balls: 6, batters: [{ name: '', runs: 1, balls: 1 }] },
+  ]) {
+    expect((await send(event as InningsEvent)).status, JSON.stringify(event)).toBe(400);
+  }
+  expect((await send({ type: 'ball', runs: 1 }, { team: 'Golds' })).status).toBe(422);
+  expect((await send({ type: 'ball', runs: 1 }, {}, 99)).status).toBe(404);
+  expect(await store.history(1)).toEqual([]);
+});
+
+test('two different sources reach the same match', async () => {
+  const reader = await source('reader', 'Twitch');
+  const scorer = await source('scorer', 'Sam');
+  await reader.send(set(30, 1, 24));
+  const { match } = await scorer.send({ type: 'ball', runs: 4 });
+  expect(match.innings[0]).toMatchObject({ runs: 34, wickets: 1, balls: 25 });
+  expect((await store.history(1)).map((entry) => entry.madeBy)).toEqual(['Sam', 'Twitch']);
+});
+
+describe('a person beats a reader', () => {
+  test('readings stop until the match is handed back', async () => {
+    const reader = await source('reader', 'Twitch');
+    const scorer = await source('scorer', 'Sam');
+    await scorer.send(set(20, 0, 12, { correction: true }));
+    expect(await reader.send(set(25, 1, 13))).toMatchObject({ status: 409 });
+    await store.setController(1, null);
+    expect((await reader.send(set(25, 1, 13))).match.innings[0]).toMatchObject({ runs: 25 });
+  });
+
+  test('one scorer at a time, and another can take over', async () => {
+    const sam = await source('scorer', 'Sam');
+    const ali = await source('scorer', 'Ali');
+    await sam.send({ type: 'ball', runs: 1 });
+    expect((await ali.send({ type: 'ball', runs: 1 })).status).toBe(409);
+    expect((await ali.send({ type: 'ball', runs: 1 }, { takeOver: true })).status).toBe(200);
+    expect((await sam.send({ type: 'ball', runs: 1 })).status).toBe(409);
+  });
+});
+
+describe('readings', () => {
+  test('impossible ones are refused', async () => {
+    const { send } = await source('reader', 'Twitch');
+    await send(set(50, 3, 29));
+    // The mistakes seen while testing: 50 read as 90, and a score going backwards.
+    expect((await send(set(90, 3, 30))).status).toBe(422);
+    expect((await send(set(49, 3, 30))).status).toBe(422);
+    expect((await send(set(51, 3, 28))).status).toBe(422);
+    expect((await send(set(54, 3, 30))).status).toBe(200);
+  });
+
+  test('the same score again only counts as checked', async () => {
+    const { send } = await source('reader', 'Twitch');
+    await send(set(50, 3, 29));
+    DB.exec("UPDATE matches SET view = json_set(view, '$.updatedAt', '2026-01-01T00:00:00Z')");
+    expect((await send(set(50, 3, 29))).match.secondsSinceUpdate).toBe(0);
+    expect(await store.history(1)).toHaveLength(1);
+    expect((await store.match(1))?.secondsSinceUpdate).toBeLessThan(5);
+  });
+
+  test('the second innings starting ends the first', async () => {
+    const { send } = await source('reader', 'Twitch');
+    await send(set(95, 9, 55));
+    const { match } = await send(set(4, 0, 1), { innings: 2, team: 'Blues' });
+    expect(match).toMatchObject({ status: 'live', target: 96 });
+    expect(match.innings[0]).toMatchObject({ wickets: 10, end: 'all-out' });
+    expect((await send(set(97, 9, 56), { innings: 1 })).status).toBe(422);
+  });
+
+  test('the second innings may first be seen well after it started, by who is batting', async () => {
+    const { send } = await source('reader', 'Stream');
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-29T10:00:00Z') });
+    await send(set(125, 5, 93));
+    // Nobody bowls 27 balls in no time.
+    expect((await send(set(22, 3, 27), { innings: 2, team: 'Blues' })).status).toBe(422);
+    vi.setSystemTime(new Date('2026-12-29T10:15:00Z'));
+    expect((await send(set(22, 3, 27), { innings: 2, team: undefined })).status).toBe(422);
+    // This could still be the first innings, whatever the name says.
+    expect((await send(set(128, 5, 95), { innings: 2, team: 'Blues' })).status).toBe(422);
+    const { match } = await send(set(22, 3, 27), { innings: 2, team: 'Blues' });
+    expect(match.innings.map(({ team, runs }) => [team, runs])).toEqual([
+      ['Reds', 125],
+      ['Blues', 22],
+    ]);
+    // Reds went on after 125, so there is nothing to chase yet, and later no result.
+    expect(match.innings[0]).toMatchObject({ wickets: 5, end: 'not-seen' });
+    expect(match).toMatchObject({ target: null, chase: null });
+    await send(set(80, 9, 99), { innings: 2, team: 'Blues' });
+    const ended = await send({ type: 'end' }, { innings: 2, team: 'Blues' });
+    expect(ended.match).toMatchObject({ status: 'finished', result: null });
+
+    // A person who knows the final score settles it.
+    const person = await source('scorer', 'Sam');
+    const fixed = await person.send(set(161, 9, 120), { innings: 1 });
+    expect(fixed.match.result).toMatchObject({ team: 'Reds', byRuns: 81 });
+  });
+
+  test('a misread start of the second innings does not end the first', async () => {
+    const { send } = await source('reader', 'Twitch');
+    await send(set(95, 5, 55));
+    expect((await send(set(60, 2, 40), { innings: 2, team: 'Blues' })).status).toBe(422);
+    expect((await store.match(1))?.innings).toHaveLength(1);
+  });
+});
+
+test('a typed in scorecard has to agree with the score', async () => {
+  const { send } = await source('scorer', 'Sam');
+  const batter = (name: string, runs: number, out: boolean) => ({
+    name,
+    runs,
+    balls: 10,
+    fours: null,
+    sixes: null,
+    out,
+  });
+  const card = (runs: number, out: boolean, balls: number, complete = true) =>
+    send({
+      type: 'card',
+      batting: [batter('A', runs, out), batter('B', 5, false)],
+      bowling: [{ name: 'Z', balls, runs: 30, wickets: 1 }],
+      complete,
+    });
+  expect((await card(20, true, 24)).error).toContain('first');
+  await send(set(30, 1, 24));
+  expect((await card(40, true, 24)).error).toContain('45 runs');
+  expect((await card(20, false, 24)).error).toContain('shows 0 out');
+  expect((await card(20, true, 12)).error).toContain('2.0 overs');
+  expect((await card(20, true, 12, false)).status).toBe(200);
+  const { match } = await card(20, true, 24);
+  expect(match.innings[0]).toMatchObject({ runs: 30, card: { complete: true, extras: 5 } });
+});
+
+test('a confirmed result is closed', async () => {
+  const { send } = await source('scorer', 'Sam');
+  await send({ type: 'ball', runs: 1 });
+  const admin = { sourceId: null, name: 'Admin' };
+  await store.change(1, admin, () => [{ type: 'confirm', value: true }]);
+  expect((await send({ type: 'ball', runs: 1 })).status).toBe(409);
+});
+
+test('a new score goes to the match and to the list, a refused one to nobody', async () => {
+  const { send } = await source('reader', 'Twitch');
+  await send(set(12, 0, 6));
+  await send(set(5, 0, 6));
+  expect(context.sent.map(({ room }) => room)).toEqual(['match-1', 'all']);
+});
+
+test('joining a live room', async () => {
+  const join = (path: string, headers = {}) => app.request(path, { headers }, { DB }, context);
+  const socket = { Upgrade: 'websocket' };
+  expect(await (await join('/api/live?match=1', socket)).text()).toBe('joined match-1');
+  expect(await (await join('/api/live', socket)).text()).toBe('joined all');
+  expect((await join('/api/live?match=99', socket)).status).toBe(404);
+  expect((await join('/api/live')).status).toBe(426);
+});

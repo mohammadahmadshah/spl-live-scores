@@ -1,0 +1,381 @@
+import { type Change, type Fixture, HistoryError, isScore, replay } from '../shared/history';
+import { type MatchRecord, type MatchView, matchView, summaryOf, withAge } from '../shared/match';
+import type { Stage } from '../shared/tournament';
+import type { FixtureInput, TeamInput, TeamView } from '../shared/updates';
+import type { Database } from './db';
+
+export type Team = TeamView;
+/** Who made a change. The admin has no source. */
+export type Author = { sourceId: number | null; name: string };
+
+export type SourceKind = 'scorer' | 'reader';
+export type SourceStatus = 'requested' | 'active' | 'off';
+export type Source = { id: number; kind: SourceKind; name: string; status: SourceStatus };
+
+type MatchRow = {
+  id: number;
+  stage: Stage;
+  group_name: string;
+  overs: number;
+  starts_at: string | null;
+  stream_a: string | null;
+  stream_b: string | null;
+  controller: number | null;
+  version: number;
+  name_a: string;
+  name_b: string;
+  squad_a: string;
+  squad_b: string;
+};
+type ChangeRow = { change: string; made_at: string; request_id: string | null };
+
+/** The admin's place in `matches.controller`. */
+export const ADMIN = 0;
+
+export class NotFound extends Error {}
+
+const MATCH = `SELECT m.id, m.stage, m.group_name, m.overs, m.starts_at, m.stream_a, m.stream_b, m.controller,
+    m.version, a.name AS name_a, b.name AS name_b, a.squad AS squad_a, b.squad AS squad_b
+  FROM matches m JOIN teams a ON a.id = m.team_a JOIN teams b ON b.id = m.team_b`;
+
+const isDuplicate = (error: unknown) => /UNIQUE constraint/i.test(String(error));
+
+function fixtureOf(row: MatchRow): Fixture {
+  const streams: Record<string, string> = {};
+  if (row.stream_a) streams[row.name_a] = row.stream_a;
+  if (row.stream_b) streams[row.name_b] = row.stream_b;
+  return {
+    id: String(row.id),
+    stage: row.stage,
+    group: row.group_name,
+    teams: [row.name_a, row.name_b],
+    overs: row.overs,
+    streams,
+    startsAt: row.starts_at ?? undefined,
+    squads: [JSON.parse(row.squad_a), JSON.parse(row.squad_b)],
+  };
+}
+
+export type Store = ReturnType<typeof createStore>;
+
+/** What the guard sees before a change is saved. */
+export type Current = { record: MatchRecord; view: MatchView; controller: number | null };
+
+export function createStore(db: Database) {
+  type ViewRow = { json: string; checkedAt: string | null };
+  const parse = ({ json, checkedAt }: ViewRow) => {
+    const view = JSON.parse(json) as MatchView;
+    const updatedAt = [view.updatedAt, checkedAt].reduce((a, b) => ((a ?? '') > (b ?? '') ? a : b));
+    return withAge({ ...view, updatedAt });
+  };
+
+  async function load(id: number) {
+    const row = await db.prepare(`${MATCH} WHERE m.id = ?`).bind(id).first<MatchRow>();
+    if (!row) throw new NotFound('Match not found');
+    const { results } = await db
+      .prepare('SELECT change, made_at, request_id FROM changes WHERE match_id = ? ORDER BY number')
+      .bind(id)
+      .all<ChangeRow>();
+    const changes = results.map((entry) => JSON.parse(entry.change) as Change);
+    const updatedAt = results.findLast((_, i) => isScore(changes[i] as Change))?.made_at;
+    return { row, results, changes, updatedAt };
+  }
+
+  function build(row: MatchRow, changes: Change[], updatedAt: string | undefined) {
+    const record = { ...replay(fixtureOf(row), changes), updatedAt };
+    const view = matchView(record);
+    return { record, view };
+  }
+
+  const saveView = (id: number, view: MatchView, version: number) =>
+    db
+      .prepare('UPDATE matches SET view = ?, summary = ?, version = ? WHERE id = ?')
+      .bind(JSON.stringify(view), JSON.stringify(summaryOf(view)), version, id);
+
+  /** Works a match out again after its teams or fixture details changed. */
+  async function rebuild(id: number): Promise<MatchView> {
+    const { row, changes, updatedAt } = await load(id);
+    const { view } = build(row, changes, updatedAt);
+    await saveView(id, view, row.version).run();
+    return view;
+  }
+
+  return {
+    async isSample() {
+      const row = await db
+        .prepare("SELECT value FROM settings WHERE key = 'sample'")
+        .first<{ value: string }>();
+      return row?.value === '1';
+    },
+
+    async teams(): Promise<Team[]> {
+      const { results } = await db
+        .prepare('SELECT id, name, group_name, squad FROM teams ORDER BY group_name, name')
+        .all<{ id: number; name: string; group_name: string; squad: string }>();
+      return results.map(({ id, name, group_name, squad }) => ({
+        id,
+        name,
+        group: group_name,
+        squad: JSON.parse(squad),
+      }));
+    },
+
+    /** Every match, without the over by over and the scorecards. */
+    async matches(): Promise<MatchView[]> {
+      const { results } = await db
+        .prepare('SELECT summary AS json, checked_at AS checkedAt FROM matches ORDER BY id')
+        .all<ViewRow>();
+      return results.map(parse);
+    },
+
+    /** Finished and confirmed matches in full, for the statistics. */
+    async confirmedMatches(): Promise<MatchView[]> {
+      const { results } = await db
+        .prepare(
+          `SELECT view AS json, checked_at AS checkedAt FROM matches
+           WHERE json_extract(summary, '$.confirmed') = 1 ORDER BY id`,
+        )
+        .all<ViewRow>();
+      return results.map(parse);
+    },
+
+    async match(id: number): Promise<MatchView | null> {
+      const row = await db
+        .prepare('SELECT view AS json, checked_at AS checkedAt FROM matches WHERE id = ?')
+        .bind(id)
+        .first<ViewRow>();
+      return row && parse(row);
+    },
+
+    /** The fixture as the admin edits it. */
+    async fixture(id: number) {
+      return db
+        .prepare(
+          `SELECT stage, group_name AS "group", team_a AS teamA, team_b AS teamB, overs,
+             starts_at AS startsAt, stream_a AS streamA, stream_b AS streamB
+           FROM matches WHERE id = ?`,
+        )
+        .bind(id)
+        .first<FixtureInput>();
+    },
+
+    async history(id: number) {
+      const { results } = await db
+        .prepare(
+          `SELECT number, change, made_by AS madeBy, made_at AS madeAt FROM changes
+           WHERE match_id = ? ORDER BY number DESC LIMIT 50`,
+        )
+        .bind(id)
+        .all<{ number: number; change: string; madeBy: string; madeAt: string }>();
+      return results.map((row) => ({ ...row, change: JSON.parse(row.change) as Change }));
+    },
+
+    /**
+     * Adds to a match's history and returns the new view. `decide` sees the match as it is now and
+     * returns the changes to make, or throws to refuse. No changes means the score was checked and is
+     * still right.
+     */
+    async change(
+      id: number,
+      author: Author,
+      decide: (current: Current) => Change[],
+      {
+        requestId = null,
+        takeControl,
+        check,
+      }: {
+        requestId?: string | null;
+        takeControl?: boolean;
+        /** Looks at the match as it would become, and throws to refuse. */
+        check?: (view: MatchView) => void;
+      } = {},
+    ): Promise<MatchView> {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const { row, results, changes, updatedAt } = await load(id);
+        const now = build(row, changes, updatedAt);
+        if (requestId && results.some((entry) => entry.request_id === requestId)) return now.view;
+
+        const added = decide({ ...now, controller: row.controller });
+        if (added.length === 0) {
+          const checkedAt = new Date().toISOString();
+          await db
+            .prepare('UPDATE matches SET checked_at = ? WHERE id = ?')
+            .bind(checkedAt, id)
+            .run();
+          return withAge({ ...now.view, updatedAt: checkedAt });
+        }
+        const madeAt = new Date().toISOString();
+        const changed = added.some(isScore) ? madeAt : updatedAt;
+        const { view } = build(row, [...changes, ...added], changed);
+        check?.(view);
+        const statements = added.map((change, i) =>
+          db
+            .prepare(
+              `INSERT INTO changes (match_id, number, change, source_id, made_by, made_at, request_id)
+               VALUES (?, ?, ?, ?, ?, ?, ?)`,
+            )
+            .bind(
+              id,
+              row.version + 1 + i,
+              JSON.stringify(change),
+              author.sourceId,
+              author.name,
+              madeAt,
+              i === 0 ? requestId : null,
+            ),
+        );
+        statements.push(saveView(id, view, row.version + added.length));
+        if (takeControl) {
+          statements.push(
+            db
+              .prepare('UPDATE matches SET controller = ? WHERE id = ?')
+              .bind(author.sourceId ?? ADMIN, id),
+          );
+        }
+        try {
+          await db.batch(statements);
+          return view;
+        } catch (error) {
+          // Somebody else changed the match in between. Look again and decide again.
+          if (!isDuplicate(error)) throw error;
+        }
+      }
+      throw new HistoryError('The match is being changed by someone else. Try again.');
+    },
+
+    /** Who is scoring a match right now. */
+    async scoredBy(id: number): Promise<{ id: number; name: string } | null> {
+      return db
+        .prepare(
+          `SELECT m.controller AS id, COALESCE(s.name, 'Admin') AS name
+           FROM matches m LEFT JOIN sources s ON s.id = m.controller
+           WHERE m.id = ? AND m.controller IS NOT NULL`,
+        )
+        .bind(id)
+        .first<{ id: number; name: string }>();
+    },
+
+    async setController(id: number, sourceId: number | null) {
+      await db.prepare('UPDATE matches SET controller = ? WHERE id = ?').bind(sourceId, id).run();
+    },
+
+    async addSource(kind: SourceKind, name: string, tokenHash: string, status: SourceStatus) {
+      const row = await db
+        .prepare(
+          `INSERT INTO sources (kind, name, token_hash, status, created_at)
+           VALUES (?, ?, ?, ?, ?) RETURNING id, kind, name, status`,
+        )
+        .bind(kind, name, tokenHash, status, new Date().toISOString())
+        .first<Source>();
+      if (!row) throw new Error('The source was not saved');
+      return row;
+    },
+
+    async sourceByToken(tokenHash: string) {
+      return db
+        .prepare('SELECT id, kind, name, status FROM sources WHERE token_hash = ?')
+        .bind(tokenHash)
+        .first<Source>();
+    },
+
+    async waitingScorers(): Promise<number> {
+      const row = await db
+        .prepare("SELECT COUNT(*) AS waiting FROM sources WHERE status = 'requested'")
+        .first<{ waiting: number }>();
+      return row?.waiting ?? 0;
+    },
+
+    async sources(): Promise<Source[]> {
+      const { results } = await db
+        .prepare('SELECT id, kind, name, status FROM sources ORDER BY id DESC')
+        .all<Source>();
+      return results;
+    },
+
+    /** Switching a source off also takes it off any match it was scoring. */
+    async setSourceStatus(id: number, status: SourceStatus) {
+      await db.batch([
+        db.prepare('UPDATE sources SET status = ? WHERE id = ?').bind(status, id),
+        ...(status === 'active'
+          ? []
+          : [db.prepare('UPDATE matches SET controller = NULL WHERE controller = ?').bind(id)]),
+      ]);
+    },
+
+    async saveFixture(id: number | null, input: FixtureInput): Promise<MatchView> {
+      const values = [
+        input.stage,
+        input.group,
+        input.teamA,
+        input.teamB,
+        input.overs,
+        input.startsAt,
+        input.streamA,
+        input.streamB,
+      ];
+      if (id !== null) {
+        const old = await load(id);
+        const teams = await db
+          .prepare('SELECT team_a, team_b FROM matches WHERE id = ?')
+          .bind(id)
+          .first<{ team_a: number; team_b: number }>();
+        const sameTeams = teams?.team_a === input.teamA && teams.team_b === input.teamB;
+        if (old.changes.length > 0 && !sameTeams) {
+          throw new HistoryError('The teams cannot change once the match has a score.');
+        }
+        await db
+          .prepare(
+            `UPDATE matches SET stage = ?, group_name = ?, team_a = ?, team_b = ?, overs = ?, starts_at = ?,
+               stream_a = ?, stream_b = ? WHERE id = ?`,
+          )
+          .bind(...values, id)
+          .run();
+        return rebuild(id);
+      }
+      const row = await db
+        .prepare(
+          `INSERT INTO matches
+             (stage, group_name, team_a, team_b, overs, starts_at, stream_a, stream_b, summary, view)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, '{}', '{}') RETURNING id`,
+        )
+        .bind(...values)
+        .first<{ id: number }>();
+      if (!row) throw new Error('The fixture was not saved');
+      return rebuild(row.id);
+    },
+
+    async deleteMatch(id: number) {
+      await db.batch([
+        db.prepare('DELETE FROM changes WHERE match_id = ?').bind(id),
+        db.prepare('DELETE FROM matches WHERE id = ?').bind(id),
+      ]);
+    },
+
+    /** Returns the matches that show this team, so open pages can be told. */
+    async saveTeam(id: number | null, { name, group, squad }: TeamInput) {
+      const values = [name, group, JSON.stringify(squad)];
+      if (id === null) {
+        await db
+          .prepare('INSERT INTO teams (name, group_name, squad) VALUES (?, ?, ?)')
+          .bind(...values)
+          .run();
+        return [];
+      }
+      await db
+        .prepare('UPDATE teams SET name = ?, group_name = ?, squad = ? WHERE id = ?')
+        .bind(...values, id)
+        .run();
+      const { results } = await db
+        .prepare('SELECT id FROM matches WHERE team_a = ? OR team_b = ?')
+        .bind(id, id)
+        .all<{ id: number }>();
+      const views: MatchView[] = [];
+      for (const match of results) views.push(await rebuild(match.id));
+      return views;
+    },
+
+    async deleteTeam(id: number) {
+      await db.prepare('DELETE FROM teams WHERE id = ?').bind(id).run();
+    },
+  };
+}

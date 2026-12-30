@@ -1,0 +1,210 @@
+import { useId, useState } from 'react';
+import type { InningsView } from '../../shared/match';
+import {
+  type BattingEntry,
+  type BowlingEntry,
+  type CardEvent,
+  formatOvers,
+  parseOvers,
+} from '../../shared/scoring';
+import { Form } from '../form';
+
+type Batter = {
+  name: string;
+  runs: string;
+  balls: string;
+  fours: string;
+  sixes: string;
+  how: string;
+};
+type Bowler = { name: string; overs: string; runs: string; wickets: string };
+const NEW_BATTER: Batter = { name: '', runs: '', balls: '', fours: '', sixes: '', how: 'not out' };
+const NEW_BOWLER: Bowler = { name: '', overs: '', runs: '', wickets: '' };
+const HOW = ['not out', 'out', 'bowled', 'caught', 'lbw', 'run out', 'stumped', 'hit wicket'];
+
+const text = (value: number | null) => (value === null ? '' : String(value));
+const count = (value: string) => (value.trim() === '' ? 0 : Number(value));
+const maybe = (value: string) => (value.trim() === '' ? null : Number(value));
+
+/** Types in a scorecard from the game's own scorecard screens. */
+export function CardForm({
+  innings,
+  batting,
+  bowling,
+  onSave,
+}: {
+  innings: InningsView;
+  batting: string[];
+  bowling: string[];
+  onSave: (card: CardEvent) => Promise<void>;
+}) {
+  const lists = useId();
+  const [batters, setBatters] = useState<Batter[]>(() => [
+    ...(innings.card?.batting ?? []).map((entry) => ({
+      name: entry.name,
+      runs: text(entry.runs),
+      balls: text(entry.balls),
+      fours: text(entry.fours),
+      sixes: text(entry.sixes),
+      how: entry.out ? (entry.howOut ?? 'out') : 'not out',
+    })),
+    NEW_BATTER,
+  ]);
+  const [bowlers, setBowlers] = useState<Bowler[]>(() => [
+    ...(innings.card?.bowling ?? []).map((entry) => ({
+      name: entry.name,
+      overs: formatOvers(entry.balls),
+      runs: text(entry.runs),
+      wickets: text(entry.wickets),
+    })),
+    NEW_BOWLER,
+  ]);
+  const [complete, setComplete] = useState(true);
+
+  /** Changes a row, and keeps one empty row at the end. */
+  const edit = <T extends { name: string }>(rows: T[], i: number, change: Partial<T>, empty: T) => {
+    const next = rows.map((row, at) => (at === i ? { ...row, ...change } : row));
+    return next.at(-1)?.name && next.length < 11 ? [...next, empty] : next;
+  };
+
+  const save = () =>
+    onSave({
+      type: 'card',
+      complete,
+      batting: batters
+        .filter((row) => row.name.trim())
+        .map(
+          (row): BattingEntry => ({
+            name: row.name.trim(),
+            runs: count(row.runs),
+            balls: count(row.balls),
+            fours: maybe(row.fours),
+            sixes: maybe(row.sixes),
+            out: row.how !== 'not out',
+            ...(row.how !== 'not out' && row.how !== 'out' && { howOut: row.how }),
+          }),
+        ),
+      bowling: bowlers
+        .filter((row) => row.name.trim())
+        .map(
+          (row): BowlingEntry => ({
+            name: row.name.trim(),
+            balls: parseOvers(row.overs || '0'),
+            runs: count(row.runs),
+            wickets: count(row.wickets),
+          }),
+        ),
+    });
+
+  const cell = (label: string, value: string, set: (value: string) => void, pattern = '\\d*') => (
+    <td>
+      <input
+        aria-label={label}
+        inputMode={label === 'Overs' ? 'decimal' : 'numeric'}
+        pattern={pattern}
+        autoComplete="off"
+        value={value}
+        onChange={(event) => set(event.target.value)}
+      />
+    </td>
+  );
+  const nameCell = (value: string, list: string, set: (value: string) => void) => (
+    <td>
+      <input
+        aria-label="Name"
+        list={`${lists}${list}`}
+        maxLength={40}
+        autoComplete="off"
+        value={value}
+        onChange={(event) => set(event.target.value)}
+      />
+    </td>
+  );
+
+  return (
+    <Form submit="Save scorecard" onSubmit={save}>
+      <datalist id={`${lists}bat`}>
+        {batting.map((name) => (
+          <option key={name} value={name} />
+        ))}
+      </datalist>
+      <datalist id={`${lists}bowl`}>
+        {bowling.map((name) => (
+          <option key={name} value={name} />
+        ))}
+      </datalist>
+      <div className="card-entry">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Batter</th>
+              <th scope="col">R</th>
+              <th scope="col">B</th>
+              <th scope="col">4s</th>
+              <th scope="col">6s</th>
+              <th scope="col">Out</th>
+            </tr>
+          </thead>
+          <tbody>
+            {batters.map((row, i) => {
+              const set = (change: Partial<Batter>) =>
+                setBatters(edit(batters, i, change, NEW_BATTER));
+              return (
+                <tr key={i}>
+                  {nameCell(row.name, 'bat', (name) => set({ name }))}
+                  {cell('Runs', row.runs, (runs) => set({ runs }))}
+                  {cell('Balls', row.balls, (balls) => set({ balls }))}
+                  {cell('Fours', row.fours, (fours) => set({ fours }))}
+                  {cell('Sixes', row.sixes, (sixes) => set({ sixes }))}
+                  <td>
+                    <select
+                      aria-label="How out"
+                      value={row.how}
+                      onChange={(event) => set({ how: event.target.value })}
+                    >
+                      {[...new Set([...HOW, row.how])].map((how) => (
+                        <option key={how}>{how}</option>
+                      ))}
+                    </select>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Bowler</th>
+              <th scope="col">O</th>
+              <th scope="col">R</th>
+              <th scope="col">W</th>
+            </tr>
+          </thead>
+          <tbody>
+            {bowlers.map((row, i) => {
+              const set = (change: Partial<Bowler>) =>
+                setBowlers(edit(bowlers, i, change, NEW_BOWLER));
+              return (
+                <tr key={i}>
+                  {nameCell(row.name, 'bowl', (name) => set({ name }))}
+                  {cell('Overs', row.overs, (overs) => set({ overs }), '\\d+(\\.[0-5])?')}
+                  {cell('Runs', row.runs, (runs) => set({ runs }))}
+                  {cell('Wickets', row.wickets, (wickets) => set({ wickets }))}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={complete}
+          onChange={(event) => setComplete(event.target.checked)}
+        />
+        Every batter and bowler is here
+      </label>
+    </Form>
+  );
+}

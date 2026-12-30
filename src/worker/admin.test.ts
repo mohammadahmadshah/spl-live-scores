@@ -1,0 +1,231 @@
+import { beforeEach, describe, expect, test } from 'vitest';
+import type { MatchResponse, TablesResponse } from '../shared/api';
+import type { AdminMatch, AdminOverview, ScoringResponse, SourceView } from '../shared/updates';
+import { createApp } from './app';
+import { testContext, testDatabase } from './testing';
+
+const app = createApp();
+const password = 'a long test password';
+let cookie: string;
+let env: object;
+let allowed: boolean;
+
+async function call<T = { error?: string }>(
+  method: string,
+  path: string,
+  body?: unknown,
+  headers = {},
+) {
+  const response = await app.request(
+    path,
+    {
+      method,
+      headers: { Cookie: cookie, ...headers },
+      body: body ? JSON.stringify(body) : undefined,
+    },
+    env,
+    testContext(),
+  );
+  return { response, status: response.status, body: (await response.json()) as T };
+}
+const fixture = {
+  group: 'A',
+  stage: 'group',
+  teamA: 1,
+  teamB: 2,
+  overs: 20,
+  startsAt: null,
+  streamA: '',
+  streamB: '',
+};
+const act = (action: object) => call('POST', '/api/admin/matches/1/actions', action);
+const total = (team: string, runs: number, wickets: number, balls: number) => ({
+  team,
+  runs,
+  wickets,
+  balls,
+});
+
+beforeEach(async () => {
+  cookie = '';
+  allowed = true;
+  env = {
+    DB: testDatabase(),
+    ADMIN_PASSWORD: password,
+    ATTEMPTS: { limit: async () => ({ success: allowed }) },
+  };
+  const { response } = await call('POST', '/api/admin/login', { password });
+  cookie = response.headers.get('Set-Cookie')?.split(';')[0] ?? '';
+  await call('POST', '/api/admin/teams', { name: 'Reds', group: 'A', squad: ['Ann One'] });
+  await call('POST', '/api/admin/teams', { name: 'Blues', group: 'A', squad: [] });
+  await call('POST', '/api/admin/matches', fixture);
+});
+
+describe('signing in', () => {
+  test('every admin address needs it', async () => {
+    cookie = '';
+    for (const [method, path] of [
+      ['GET', '/api/admin'],
+      ['POST', '/api/admin/teams'],
+      ['PUT', '/api/admin/teams/1'],
+      ['DELETE', '/api/admin/teams/1'],
+      ['POST', '/api/admin/matches'],
+      ['GET', '/api/admin/matches/1'],
+      ['PUT', '/api/admin/matches/1'],
+      ['DELETE', '/api/admin/matches/1'],
+      ['POST', '/api/admin/matches/1/actions'],
+      ['POST', '/api/admin/sources'],
+      ['PUT', '/api/admin/sources/1'],
+      ['GET', '/api/scoring/1'],
+      ['POST', '/api/matches/1/scores'],
+    ] as const) {
+      const body = method === 'GET' ? undefined : {};
+      expect((await call(method, path, body)).status, `${method} ${path}`).toBe(401);
+    }
+  });
+
+  test('wrong, forged and out of date', async () => {
+    const login = (value: unknown) => call('POST', '/api/admin/login', { password: value });
+    expect((await login('nope')).status).toBe(401);
+    expect((await login(undefined)).status).toBe(401);
+    allowed = false;
+    expect((await login(password)).status).toBe(429);
+    const real = cookie;
+    cookie = real.replace(/=\d/, '=9');
+    expect((await call('GET', '/api/admin')).status).toBe(401);
+    cookie = real;
+    expect((await call('GET', '/api/admin')).status).toBe(200);
+    env = { ...env, ADMIN_PASSWORD: 'another long password' };
+    expect((await call('GET', '/api/admin')).status).toBe(401);
+    env = { ...env, ADMIN_PASSWORD: undefined };
+    expect((await login('undefined')).status).toBe(503);
+  });
+
+  test('the cookie is out of reach of scripts and other sites', async () => {
+    const { response } = await call('POST', '/api/admin/login', { password });
+    const set = response.headers.get('Set-Cookie') ?? '';
+    for (const part of ['__Host-admin=', 'HttpOnly', 'Secure', 'SameSite=Strict']) {
+      expect(set).toContain(part);
+    }
+    expect(set).not.toContain(password);
+  });
+});
+
+test('teams and fixtures', async () => {
+  const team = { name: 'Reds', group: 'A', squad: [] };
+  expect(await call('POST', '/api/admin/teams', team)).toMatchObject({
+    status: 409,
+    body: { error: 'That name is already taken.' },
+  });
+  expect((await call('DELETE', '/api/admin/teams/1')).status).toBe(400);
+  const twice = { ...team, name: 'Golds', squad: ['Rohit Sharma', 'R. Sharma'] };
+  expect((await call('POST', '/api/admin/teams', twice)).body.error).toContain('R. Sharma');
+  const save = (more: object) => call('PUT', '/api/admin/matches/1', { ...fixture, ...more });
+  expect((await save({ streamA: 'javascript:alert(1)' })).status).toBe(400);
+  expect((await save({ teamB: 1 })).status).toBe(400);
+  expect((await save({ teamB: 99 })).status).toBe(400);
+  expect((await save({ streamA: 'https://www.twitch.tv/reds' })).status).toBe(200);
+  const { body } = await call<MatchResponse>('GET', '/api/matches/1');
+  expect(body.match.streams).toEqual({ Reds: 'https://www.twitch.tv/reds' });
+  await act({ type: 'result', innings: [total('Reds', 150, 4, 120), total('Blues', 90, 10, 80)] });
+  expect((await save({ teamA: 2, teamB: 1 })).body.error).toContain('cannot change');
+  expect((await call('DELETE', '/api/admin/matches/1')).status).toBe(200);
+  expect((await call('GET', '/api/matches/1')).status).toBe(404);
+});
+
+describe('entering a finished match', () => {
+  test('either side can bat first, and the table follows once confirmed', async () => {
+    const innings = [total('Blues', 142, 7, 120), total('Reds', 143, 7, 105)];
+    expect((await act({ type: 'result', innings })).status).toBe(200);
+    const { body } = await call<MatchResponse>('GET', '/api/matches/1');
+    expect(body.match).toMatchObject({
+      status: 'finished',
+      enteredAfter: true,
+      confirmed: false,
+      result: { team: 'Reds', byWickets: 3 },
+    });
+    const points = async () =>
+      (await call<TablesResponse>('GET', '/api/tables')).body.tables[0]?.standings[0]?.points;
+    expect(await points()).toBe(0);
+    await act({ type: 'confirm', value: true });
+    expect(await points()).toBe(2);
+  });
+
+  test('numbers that cannot be a finished match are refused', async () => {
+    const early = [total('Blues', 142, 7, 105), total('Reds', 143, 7, 105)];
+    expect((await act({ type: 'result', innings: early })).status).toBe(422);
+    const short = [total('Blues', 142, 7, 120), total('Reds', 100, 7, 105)];
+    expect((await act({ type: 'result', innings: short })).status).toBe(422);
+    const same = [total('Blues', 142, 7, 120), total('Blues', 100, 10, 105)];
+    expect((await act({ type: 'result', innings: same })).status).toBe(422);
+    expect((await act({ type: 'confirm', value: true })).status).toBe(422);
+  });
+
+  test('level scores wait for the super over', async () => {
+    const innings = [total('Blues', 142, 7, 120), total('Reds', 142, 7, 120)];
+    await act({ type: 'result', innings });
+    expect((await act({ type: 'confirm', value: true })).status).toBe(422);
+    expect((await act({ type: 'super-over', winner: 'Reds' })).status).toBe(200);
+    expect((await act({ type: 'confirm', value: true })).status).toBe(200);
+  });
+});
+
+test('asking to score, being let in, and being switched off', async () => {
+  const admin = cookie;
+  cookie = '';
+  type Asked = { source: SourceView; token: string };
+  const { body: asked } = await call<Asked>('POST', '/api/scorers', { name: 'Sam' });
+  const link = { Authorization: `Bearer ${asked.token}` };
+  const me = async () => (await call<SourceView>('GET', '/api/me', undefined, link)).body.status;
+  const tap = () => {
+    const update = {
+      requestId: crypto.randomUUID(),
+      team: 'Reds',
+      event: { type: 'ball', runs: 4 },
+    };
+    return call('POST', '/api/matches/1/scores', update, link);
+  };
+  expect(await me()).toBe('requested');
+  expect((await tap()).status).toBe(401);
+
+  cookie = admin;
+  const overview = await call<AdminOverview>('GET', '/api/admin');
+  expect(overview.body.sources).toEqual([asked.source]);
+  expect(JSON.stringify(overview.body)).not.toContain(asked.token);
+  await call('PUT', `/api/admin/sources/${asked.source.id}`, { status: 'active' });
+  cookie = '';
+  expect(await me()).toBe('active');
+  expect((await tap()).status).toBe(200);
+  const scoring = await call<ScoringResponse>('GET', '/api/scoring/1', undefined, link);
+  expect(scoring.body).toMatchObject({
+    scoredBy: { name: 'Sam', you: true },
+    squads: [['Ann One'], []],
+  });
+
+  cookie = admin;
+  await call('PUT', `/api/admin/sources/${asked.source.id}`, { status: 'off' });
+  expect((await call<AdminMatch>('GET', '/api/admin/matches/1')).body.scoredBy).toBeNull();
+  cookie = '';
+  expect((await tap()).status).toBe(401);
+});
+
+test("the admin's correction holds until the match is released", async () => {
+  type Added = { token: string };
+  const { body } = await call<Added>('POST', '/api/admin/sources', {
+    kind: 'reader',
+    name: 'Twitch',
+  });
+  const send = (runs: number, headers: object) => {
+    const event = { type: 'set', runs, wickets: 0, balls: 6, correction: true };
+    const update = { requestId: crypto.randomUUID(), team: 'Reds', event };
+    return call('POST', '/api/matches/1/scores', update, headers);
+  };
+  const reader = { Authorization: `Bearer ${body.token}` };
+  expect((await send(9, reader)).status).toBe(200);
+  expect((await send(8, {})).status).toBe(200);
+  expect((await send(9, reader)).status).toBe(409);
+  await act({ type: 'release' });
+  expect((await send(9, reader)).status).toBe(200);
+  const { body: match } = await call<AdminMatch>('GET', '/api/admin/matches/1');
+  expect(match.history.map((entry) => entry.madeBy)).toEqual(['Twitch', 'Admin', 'Twitch']);
+});
