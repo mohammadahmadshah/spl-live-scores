@@ -169,8 +169,8 @@ export function applyEvent(
     }
     // Always allowed, even after the innings has ended, so a mistake can be fixed.
     const thisOver = event.over && overFits(event.over, event) ? event.over : [];
-    // Without the over, a free hit is still to come as long as no other ball has counted.
-    const waiting = thisOver.length === 0 && balls === state.balls && state.freeHit;
+    // A free hit is still to come as long as no other ball has counted.
+    const waiting = balls === state.balls && state.freeHit;
     return {
       runs,
       wickets,

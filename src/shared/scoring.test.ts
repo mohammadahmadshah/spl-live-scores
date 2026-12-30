@@ -233,6 +233,9 @@ describe('free hits', () => {
     expect(over(ball(1), noBall, corrected('0.1'))).toBe(true);
     // Somebody else takes over at the same score.
     expect(over(ball(1), noBall, corrected('0.1'), set(9, 0, '0.1'))).toBe(true);
+    // The same with a wide in between, which is then all that is known of the over.
+    const takeOver = { ...set(10, 0, '0'), over: [wide] } as InningsEvent;
+    expect(over(noBall, corrected('0'), wide, takeOver)).toBe(true);
     expect(over(ball(1), noBall, corrected('0.2'))).toBe(false);
   });
 
