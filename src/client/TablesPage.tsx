@@ -3,7 +3,7 @@ import { formatNetRunRate } from '../shared/standings';
 import { scoreText, situationText } from '../shared/text';
 import { QUALIFYING, roundName, type Table, type Tie } from '../shared/tournament';
 import { TeamName } from './HomePage';
-import { Footer, MessagePage, SampleNotice, SiteBar } from './Page';
+import { Footer, MessagePage, NotConfirmed, SampleNotice, SiteBar } from './Page';
 import { useApi } from './useApi';
 
 export function TablesPage() {
@@ -36,9 +36,9 @@ export function TablesPage() {
           <h1>Points table</h1>
           <p>
             The top two in each group reach the Super 8, and the top two there reach the
-            semi-finals. Only confirmed results count. Teams level on points are ranked by net run
-            rate.
+            semi-finals. Teams level on points are ranked by net run rate.
           </p>
+          <NotConfirmed matches={data.unconfirmed} />
         </div>
         {started && knockouts}
         {data.tables.map((table) => (

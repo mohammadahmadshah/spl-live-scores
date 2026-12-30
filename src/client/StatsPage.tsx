@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { StatsResponse } from '../shared/api';
 import { formatOvers } from '../shared/scoring';
 import { type BattingStats, type BowlingStats, type PlayerStats, sortBy } from '../shared/stats';
-import { Footer, MessagePage, SampleNotice, SiteBar } from './Page';
+import { Footer, MessagePage, NotConfirmed, SampleNotice, SiteBar } from './Page';
 import { teamStyle } from './teams';
 import { useApi } from './useApi';
 
@@ -110,6 +110,7 @@ export function StatsPage() {
         <div className="tables-intro">
           <h1>Player stats</h1>
           <p>{coverage(stats)}</p>
+          <NotConfirmed matches={data.unconfirmed} />
         </div>
         <div className="stats-tools">
           <div className="switch">
@@ -142,7 +143,7 @@ export function StatsPage() {
 }
 
 function coverage({ matches, withCards, complete }: PlayerStats) {
-  if (matches === 0) return 'The stats fill in once the first result is confirmed.';
+  if (matches === 0) return 'The stats fill in once the first match is finished.';
   const from = `From ${withCards} of ${matches} finished ${matches === 1 ? 'match' : 'matches'}.`;
   return complete === withCards
     ? from

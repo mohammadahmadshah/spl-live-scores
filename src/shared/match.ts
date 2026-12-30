@@ -36,7 +36,7 @@ export type MatchRecord = {
   squads?: [string[], string[]];
   superOverWinner?: string;
   noResult?: boolean;
-  /** An admin has checked the result. Only then does it count in the table. */
+  /** An admin has checked the result, which closes the score. It counts before that too. */
   confirmed?: boolean;
   /** The totals were typed in after the match, so there is no ball by ball. */
   enteredAfter?: boolean;
@@ -349,16 +349,25 @@ export function freshness(
   return ageSeconds < LOST_SECONDS ? 'behind' : 'lost';
 }
 
-/** The confirmed matches, in the form the points table needs. */
+/** A match named in a note. */
+export type MatchName = Pick<MatchView, 'id' | 'teams'>;
+
+/** Results that count already, although no admin has checked them. */
+export const unconfirmed = (views: readonly MatchView[]): MatchName[] =>
+  views
+    .filter((view) => (view.result || view.noResult) && !view.confirmed)
+    .map(({ id, teams }) => ({ id, teams }));
+
+/** The matches with a result, confirmed or not, in the form the points table needs. */
 export function finishedMatches(views: readonly MatchView[]): FinishedMatch[] {
   return views.flatMap((view): FinishedMatch[] => {
-    if (!view.confirmed || view.status !== 'finished') return [];
     if (view.noResult) {
       const [first, second] = view.teams;
       return [{ first, second, overs: view.overs, outcome: 'no-result' }];
     }
     const [a, b] = view.innings;
-    if (!a || !b) return [];
+    // Without every final score a match is over but has no result.
+    if (!a || !b || !view.result) return [];
     return [
       {
         first: a.team,
@@ -366,7 +375,7 @@ export function finishedMatches(views: readonly MatchView[]): FinishedMatch[] {
         overs: view.overs,
         outcome: 'completed',
         totals: [a, b],
-        superOverWinner: view.result?.winner,
+        superOverWinner: view.result.winner,
       },
     ];
   });

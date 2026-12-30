@@ -52,6 +52,10 @@ player stats. All of it fills in from match data.
   allows.
 - **Scorers** need no account. The admin sends a private link, or approves
   someone who asks.
+- **Nothing waits unseen:** a finished match counts in the table, the stats and
+  the knockouts straight away, and the pages say which results no admin has
+  confirmed yet. Confirming closes the score. The owner decided this on 30
+  December 2026, because approved squads stay hidden on the SPL website.
 - **Design:** the owner approved the current direction "for now" on 29 December
   2026. Archivo typeface, flat blocks in the colour of the batting side, dark ink
   on a pale ground, gold for live. The values are in `src/client/styles.css` and
@@ -68,8 +72,10 @@ browser at 360px and 1280px wide:
 - Automatic readings accepted, impossible ones refused, and a person taking over
 - Admin sign-in, entering and confirming a result, and adding knockout matches
 
-**Not tested:** a real phone, a real stream, the site on Cloudflare, the WhatsApp
-preview, and many viewers at once.
+The owner scored a whole match by hand on the test site on 30 December 2026, and
+the WhatsApp preview showed its text.
+
+**Not tested:** a real stream, and many viewers at once.
 
 ## Automatic reading: what we know
 
@@ -98,12 +104,13 @@ the game, and whether it keeps reading in full screen.
 
 ## Test site
 
-- The Cloudflare database holds the 16 real teams, the 24 group fixtures and one
-  result. No start times, squads or other results.
-- The Worker is a placeholder. The site is not online.
-- The owner still has to set the `ADMIN_PASSWORD` secret and connect this
-  repository under Builds, for the `develop` branch. After that, every merge into
-  `develop` updates the test site. Connecting it is the OK for that site only.
+- https://spl-live-scores.splcricket.workers.dev, which every merge into `develop`
+  updates. The owner's OK covers that site only.
+- The database holds the 16 real teams and the 24 group fixtures, without start
+  times. On 30 December 2026 it had the five results and ten squads that SPL had
+  by then. #50 lists the squads that are missing.
+- Results are copied from the SPL website by hand. It gives the top four batters
+  and bowlers of each side, without overs for the bowlers (#61).
 
 ## Questions for the owner
 

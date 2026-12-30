@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
+import type { MatchName } from '../shared/match';
 import { isMarkedAdmin } from './adminMark';
 
 const LINKS = [
@@ -40,6 +41,34 @@ export function BackToAdmin() {
 
 export function SampleNotice() {
   return <p className="notice">Sample data. None of these matches or scores are real.</p>;
+}
+
+/** More names than this push the page down too far. */
+const MOST_NAMES = 4;
+
+/** Says which results count but may still be corrected. */
+export function NotConfirmed({ matches }: { matches: MatchName[] }) {
+  if (matches.length === 0) return null;
+  if (matches.length > MOST_NAMES) {
+    return (
+      <p>
+        Includes {matches.length} results not confirmed yet. They are marked under{' '}
+        <a href="/">Matches</a>.
+      </p>
+    );
+  }
+  return (
+    <p>
+      Includes {matches.length === 1 ? 'a result' : 'results'} not confirmed yet:{' '}
+      {matches.map(({ id, teams }, i) => (
+        <Fragment key={id}>
+          {i > 0 && ', '}
+          <a href={`/match/${id}`}>{teams.join(' v ')}</a>
+        </Fragment>
+      ))}
+      .
+    </p>
+  );
 }
 
 export function Footer() {

@@ -176,13 +176,12 @@ const SAMPLES: Record<string, Sample> = {
     superOverWinner: 'Afghanistan',
   },
   'Bangladesh v Zimbabwe': { noResult: true, confirmed: true },
-  // Nobody named a player in the next two, as often happens.
+  // Nobody named a player in the next two, as often happens. No admin has checked the first.
   'England v Scotland': {
     innings: [
       { team: 'Scotland', taps: WHOLE_MATCH[0] },
       { team: 'England', taps: WHOLE_MATCH[1] },
     ],
-    confirmed: true,
   },
   'Afghanistan v USA': {
     innings: [
