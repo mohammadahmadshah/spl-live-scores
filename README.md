@@ -15,7 +15,7 @@ npm run check   # types, lint, tests and build
 
 For the admin pages at `/admin`, copy `.env.example` to `.env` and choose a password.
 
-`src/client` is the website, `src/worker` is the API, `src/shared` holds the cricket rules both use and `migrations` the database. It is built for Cloudflare Workers. Deploys are manual and need the owner's OK.
+`src/client` is the website, `src/worker` is the API, `src/shared` holds the cricket rules both use and `migrations` the database. It is built for Cloudflare Workers. Cloudflare builds the test site from `develop`: `npx cf build`, then `npx cf deploy --prebuilt`. New migrations are applied by hand. Putting the site live needs the owner's OK.
 
 Finished work goes into `develop`. The owner merges `develop` into `main`.
 
