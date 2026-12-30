@@ -43,9 +43,20 @@ export function SampleNotice() {
   return <p className="notice">Sample data. None of these matches or scores are real.</p>;
 }
 
-/** Names the results that count but may still be corrected. */
+/** More names than this push the page down too far. */
+const MOST_NAMES = 4;
+
+/** Says which results count but may still be corrected. */
 export function NotConfirmed({ matches }: { matches: MatchName[] }) {
   if (matches.length === 0) return null;
+  if (matches.length > MOST_NAMES) {
+    return (
+      <p>
+        Includes {matches.length} results not confirmed yet. They are marked under{' '}
+        <a href="/">Matches</a>.
+      </p>
+    );
+  }
   return (
     <p>
       Includes {matches.length === 1 ? 'a result' : 'results'} not confirmed yet:{' '}

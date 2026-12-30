@@ -154,6 +154,12 @@ describe('entering a finished match', () => {
       return { matches: found.matches, unconfirmed };
     };
     expect(await table()).toEqual({ points: 2, unconfirmed: waiting });
+    // Nobody has named a player, so the stats include nothing from this match.
+    expect(await stats()).toEqual({ matches: 1, unconfirmed: [] });
+    const batting = [{ name: 'A. Opener', runs: 30, balls: 20, fours: 4, sixes: 1, out: true }];
+    const card = { type: 'card', batting, bowling: [], complete: false };
+    const update = { requestId: 'first card', innings: 1, team: 'Blues', event: card };
+    expect((await call('POST', '/api/matches/1/scores', update)).status).toBe(200);
     expect(await stats()).toEqual({ matches: 1, unconfirmed: waiting });
     await act({ type: 'confirm', value: true });
     expect(await table()).toEqual({ points: 2, unconfirmed: [] });

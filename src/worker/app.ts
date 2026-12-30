@@ -3,7 +3,7 @@ import type { MatchesResponse, MatchResponse, StatsResponse, TablesResponse } fr
 import { HistoryError } from '../shared/history';
 import { MatchError, unconfirmed } from '../shared/match';
 import { ScoringError } from '../shared/scoring';
-import { playerStats } from '../shared/stats';
+import { hasFigures, playerStats } from '../shared/stats';
 import { shareText } from '../shared/text';
 import { tournament } from '../shared/tournament';
 import type { ScoringResponse, SourceView } from '../shared/updates';
@@ -68,8 +68,7 @@ export function createApp() {
     return c.json({
       sample,
       stats: playerStats(matches),
-      // A no result has no player figures.
-      unconfirmed: unconfirmed(matches.filter((match) => match.result)),
+      unconfirmed: unconfirmed(matches.filter(hasFigures)),
     } satisfies StatsResponse);
   });
 
