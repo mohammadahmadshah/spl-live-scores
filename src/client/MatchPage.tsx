@@ -8,7 +8,7 @@ import {
   type MatchView,
   overNumber,
 } from '../shared/match';
-import { BALLS_PER_OVER, formatOvers } from '../shared/scoring';
+import { BALLS_PER_OVER, formatOvers, isFreeHit } from '../shared/scoring';
 import { parseStream } from '../shared/streams';
 import {
   ageText,
@@ -221,6 +221,7 @@ function ThisOver({
         <h2>Over {overNumber(innings)}</h2>
         {thisOver.length > 0 && <span className="quiet">{overText(thisOver)}</span>}
       </div>
+      {isFreeHit(innings) && <p className="free-hit">Free hit next</p>}
       {unknown ? (
         <p className="quiet">The balls so far in this over were not recorded.</p>
       ) : (

@@ -4,8 +4,10 @@ import {
   chase,
   formatOvers,
   type InningsEvent,
+  isFreeHit,
   matchResult,
   parseOvers,
+  possibleDismissals,
   runRate,
   scoreInnings,
 } from './scoring';
@@ -209,5 +211,29 @@ describe('rates and results', () => {
       winner: 'first',
       byRuns: 1,
     });
+  });
+});
+
+describe('free hits', () => {
+  const over = (...thisOver: BallEvent[]) => isFreeHit({ thisOver });
+  const noBall = ball(0, { extra: 'no-ball' });
+  const wide = ball(0, { extra: 'wide' });
+
+  test('follow a no-ball, and last until a ball counts', () => {
+    expect(over()).toBe(false);
+    expect(over(ball(1), noBall)).toBe(true);
+    expect(over(noBall, wide)).toBe(true);
+    expect(over(noBall, noBall)).toBe(true);
+    expect(over(noBall, ball(0))).toBe(false);
+    expect(over(noBall, ball(1, { extra: 'bye' }), wide)).toBe(false);
+    expect(over(wide)).toBe(false);
+  });
+
+  test('leave only a run out', () => {
+    expect(possibleDismissals(undefined, true)).toEqual(['run out']);
+    expect(possibleDismissals('wide', true)).toEqual(['run out']);
+    expect(possibleDismissals('no-ball', false)).toEqual(['run out']);
+    expect(possibleDismissals('wide', false)).not.toContain('bowled');
+    expect(possibleDismissals(undefined, false)).toContain('bowled');
   });
 });

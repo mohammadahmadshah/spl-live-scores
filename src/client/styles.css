@@ -292,6 +292,14 @@ a {
   gap: 14px;
 }
 
+.free-hit {
+  align-self: flex-start;
+  padding: 4px 10px;
+  background: var(--gold);
+  color: var(--on-gold);
+  font-weight: 700;
+}
+
 .balls {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));

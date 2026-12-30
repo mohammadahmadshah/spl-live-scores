@@ -110,6 +110,25 @@ export function overFits(over: readonly BallEvent[], { runs, wickets, balls }: T
 
 const isCount = (value: number) => Number.isInteger(value) && value >= 0;
 
+/** The ways a batter can be out that a scorer can choose. */
+export const DISMISSALS = ['bowled', 'caught', 'lbw', 'run out', 'stumped', 'hit wicket'] as const;
+export type Dismissal = (typeof DISMISSALS)[number];
+
+/** Whether the next ball is a free hit. It follows a no-ball, and a wide does not use it up. */
+export const isFreeHit = ({ thisOver }: Pick<InningsState, 'thisOver'>) =>
+  thisOver.findLast((ball) => ball.extra !== 'wide')?.extra === 'no-ball';
+
+/** How a batter can be out on this ball. */
+export function possibleDismissals(
+  extra: Extra | undefined,
+  freeHit: boolean,
+): readonly Dismissal[] {
+  if (freeHit || extra === 'no-ball') return ['run out'];
+  if (extra === 'wide') return ['run out', 'stumped', 'hit wicket'];
+  if (extra) return ['run out'];
+  return DISMISSALS;
+}
+
 export const isLegal = (ball: BallEvent) => ball.extra !== 'wide' && ball.extra !== 'no-ball';
 
 function endOf(

@@ -223,6 +223,27 @@ test('a typed in scorecard has to agree with the score', async () => {
   expect(match.innings[0]).toMatchObject({ runs: 30, card: { complete: true, extras: 5 } });
 });
 
+test('a wicket has to be possible on that ball', async () => {
+  const { send } = await source('scorer', 'Sam');
+  const out = (howOut?: string, more = {}): InningsEvent => ({
+    type: 'ball',
+    runs: 0,
+    wicket: true,
+    howOut,
+    ...more,
+  });
+  expect((await send(out('caught', { extra: 'wide' }))).error).toContain('caught on a wide');
+  expect((await send(out('bowled', { extra: 'no-ball' }))).error).toContain('no-ball');
+  await send({ type: 'ball', runs: 0, extra: 'no-ball' });
+  await send({ type: 'ball', runs: 0, extra: 'wide' });
+  expect((await send(out('bowled'))).error).toContain('free hit');
+  expect((await send(out())).error).toContain('free hit');
+  expect((await send(out('run out'))).match.innings[0]).toMatchObject({ wickets: 1, balls: 1 });
+  expect((await send(out('bowled'))).match.innings[0]).toMatchObject({ wickets: 2, balls: 2 });
+  expect((await send(out('stumped', { extra: 'wide' }))).status).toBe(200);
+  expect((await send(out())).status).toBe(200);
+});
+
 test('a confirmed result is closed', async () => {
   const { send } = await source('scorer', 'Sam');
   await send({ type: 'ball', runs: 1 });

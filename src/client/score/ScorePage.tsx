@@ -1,14 +1,21 @@
 import { useEffect, useState } from 'react';
 import { afterBall, type Crease } from '../../shared/crease';
 import { type MatchView, overNumber } from '../../shared/match';
-import { type BallEvent, type Extra, formatOvers, parseOvers } from '../../shared/scoring';
+import {
+  type BallEvent,
+  type Extra,
+  formatOvers,
+  isFreeHit,
+  parseOvers,
+  possibleDismissals,
+} from '../../shared/scoring';
 import { parseStream } from '../../shared/streams';
 import { ballText, opponentOf, scoreText, situationText } from '../../shared/text';
 import type { ScoringResponse } from '../../shared/updates';
 import { Field, Form } from '../form';
 import { MessagePage, SampleNotice } from '../Page';
 import { teamStyle } from '../teams';
-import { Players, WhoWasOut } from './Players';
+import { Players, WicketPad } from './Players';
 import { useScoring, withWaiting } from './useScoring';
 
 const RUNS = [0, 1, 2, 3, 4, 6];
@@ -65,7 +72,6 @@ function Scoring({
   const [battingFirst, setBattingFirst] = useState<string | null>(null);
   const [extra, setExtra] = useState<Extra | null>(null);
   const [wicket, setWicket] = useState(false);
-  const [out, setOut] = useState<{ howOut?: string; partner?: boolean }>({});
   const [setting, setSetting] = useState(false);
   const [creases, setCreases] = useState<Crease[]>(() => [
     readCrease(match.id, isSecondInnings(match)),
@@ -112,14 +118,14 @@ function Scoring({
   const squad = team === match.teams[0] ? squads : ([squads[1], squads[0]] as const);
   const named = (name: string) => name || undefined;
 
-  function tap(runs: number) {
+  function tap(runs: number, out?: { howOut?: string; partner?: boolean }) {
     if (!team) return;
     const event: BallEvent = {
       type: 'ball',
       runs,
       ...(extra && { extra }),
-      ...(wicket && {
-        wicket,
+      ...(out && {
+        wicket: true,
         howOut: out.howOut,
         out: out.partner ? named(crease.partner) : undefined,
       }),
@@ -130,7 +136,6 @@ function Scoring({
     send({ innings, team, event });
     setExtra(null);
     setWicket(false);
-    setOut({});
   }
 
   const status = offline
@@ -140,10 +145,8 @@ function Scoring({
       : 'Saved';
   const stream = parseStream(match.streams[team]);
   const chips = now.thisOver.slice(-8);
-  const doing = [
-    extra && EXTRAS.find(([key]) => key === extra)?.[1].toLowerCase(),
-    wicket && 'wicket',
-  ].filter(Boolean);
+  const doing = EXTRAS.find(([key]) => key === extra)?.[1].toLowerCase();
+  const freeHit = isFreeHit(now);
 
   return (
     <div className="scoring" style={teamStyle(team)}>
@@ -228,23 +231,42 @@ function Scoring({
                   );
                 })}
               </section>
+              {freeHit && (
+                <p className="free-hit" role="status">
+                  Free hit. The batter can only be run out.
+                </p>
+              )}
               <section className="pad" aria-label="What happened">
-                <h2>
-                  {doing.length ? `Runs with the ${doing.join(' and ')}` : 'Runs on this ball'}
-                </h2>
-                <div className="pad-runs">
-                  {RUNS.map((runs) => (
-                    <button
-                      key={runs}
-                      type="button"
-                      className={runs >= 4 ? 'pad-run big' : 'pad-run'}
-                      onClick={() => tap(runs)}
-                    >
-                      {runs}
-                    </button>
-                  ))}
-                </div>
-                <p className="quiet">Anything else? Tap it first, then the runs.</p>
+                {wicket ? (
+                  <WicketPad
+                    key={extra ?? ''}
+                    crease={crease}
+                    possible={possibleDismissals(extra ?? undefined, freeHit)}
+                    onSave={({ runs, ...out }) => tap(runs, out)}
+                    onCancel={() => setWicket(false)}
+                  />
+                ) : (
+                  <>
+                    <h2>{doing ? `Runs with the ${doing}` : 'Runs on this ball'}</h2>
+                    <div className="pad-runs">
+                      {RUNS.map((runs) => (
+                        <button
+                          key={runs}
+                          type="button"
+                          className={runs >= 4 ? 'pad-run big' : 'pad-run'}
+                          onClick={() => tap(runs)}
+                        >
+                          {runs}
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                )}
+                <p className="quiet">
+                  {wicket
+                    ? 'Was it also one of these?'
+                    : 'One of these? Tap it first, then the runs.'}
+                </p>
                 <div className="pad-extras">
                   {EXTRAS.map(([key, label]) => (
                     <button
@@ -257,15 +279,11 @@ function Scoring({
                     </button>
                   ))}
                 </div>
-                <button
-                  type="button"
-                  className="pad-wicket"
-                  aria-pressed={wicket}
-                  onClick={() => setWicket(!wicket)}
-                >
-                  Wicket
-                </button>
-                {wicket && <WhoWasOut crease={crease} value={out} onChange={setOut} />}
+                {!wicket && (
+                  <button type="button" className="pad-wicket" onClick={() => setWicket(true)}>
+                    Wicket
+                  </button>
+                )}
               </section>
             </>
           )}
