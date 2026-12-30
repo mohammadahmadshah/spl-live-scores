@@ -4,7 +4,7 @@ import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { HomePage } from './HomePage';
 import { MatchPage } from './MatchPage';
-import { MessagePage } from './Page';
+import { BackToAdmin, MessagePage } from './Page';
 import { StatsPage } from './StatsPage';
 import { TablesPage } from './TablesPage';
 
@@ -13,17 +13,29 @@ const AdminApp = lazy(() => import('./admin/AdminApp'));
 const ScoreApp = lazy(() => import('./score/ScoreApp'));
 
 function App() {
-  const match = /^\/match\/([^/]+)\/?$/.exec(window.location.pathname);
-  if (match?.[1]) return <MatchPage id={match[1]} />;
   const [, section] = window.location.pathname.split('/');
-  if (section === 'admin' || section === 'score') {
+  const loading = <MessagePage title="Loading" />;
+  if (section === 'admin') {
     return (
-      <Suspense fallback={<MessagePage title="Loading" />}>
-        {section === 'admin' ? <AdminApp /> : <ScoreApp />}
+      <Suspense fallback={loading}>
+        <AdminApp />
       </Suspense>
     );
   }
-  if (window.location.pathname === '/') return <HomePage />;
+  return (
+    <>
+      <BackToAdmin />
+      <Suspense fallback={loading}>{section === 'score' ? <ScoreApp /> : <PublicPage />}</Suspense>
+    </>
+  );
+}
+
+function PublicPage() {
+  const { pathname } = window.location;
+  const match = /^\/match\/([^/]+)\/?$/.exec(pathname)?.[1];
+  if (match) return <MatchPage id={match} />;
+  const [, section] = pathname.split('/');
+  if (pathname === '/') return <HomePage />;
   if (section === 'table') return <TablesPage />;
   if (section === 'stats') return <StatsPage />;
   return (

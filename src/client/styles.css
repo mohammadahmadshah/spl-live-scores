@@ -76,6 +76,16 @@ a {
 
 /* Header */
 
+.back-to-admin {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--gutter);
+  background: var(--ink);
+  color: #fff;
+  font-weight: 600;
+}
+
 .bar {
   display: flex;
   align-items: center;

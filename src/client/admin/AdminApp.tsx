@@ -1,6 +1,7 @@
 import './admin.css';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 import type { AdminOverview } from '../../shared/updates';
+import { markAdmin } from '../adminMark';
 import { Field, Form } from '../form';
 import { MessagePage, SampleNotice } from '../Page';
 import { RequestError, request } from '../request';
@@ -23,9 +24,11 @@ export default function AdminApp() {
     try {
       setOverview(await request<AdminOverview>('GET', '/api/admin'));
       setProblem(null);
+      markAdmin(true);
     } catch (error) {
-      if (error instanceof RequestError) setProblem(error);
-      else throw error;
+      if (!(error instanceof RequestError)) throw error;
+      setProblem(error);
+      if (error.status === 401) markAdmin(false);
     }
   }, []);
   useEffect(() => {
@@ -59,8 +62,8 @@ export default function AdminApp() {
       {overview.sample && <SampleNotice />}
       <header className="plain-header">
         <nav className="bar" aria-label="Admin">
-          <a className="brand" href="/">
-            SPL Live
+          <a className="brand" href="/admin">
+            SPL Live admin
           </a>
           <ul>
             {LINKS.map(([href, name]) => (
@@ -80,7 +83,8 @@ export default function AdminApp() {
         </nav>
       </header>
       <main className="admin">{page}</main>
-      <footer className="footer">
+      <footer className="footer admin-footer">
+        <a href={match ? `/match/${match}` : '/'}>View the public site</a>
         <button
           type="button"
           className="button plain"
