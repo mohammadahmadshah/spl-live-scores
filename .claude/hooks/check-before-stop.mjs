@@ -17,13 +17,14 @@ function run(command, args, env = {}) {
   return { ok: status === 0, text: `${stdout ?? ''}${stderr ?? ''}`.trim() };
 }
 
-/** One hash for all the files as they are now, committed or not. */
+/** One hash for all the files as they are now, committed or not. Null when git cannot tell. */
 function filesNow() {
   const folder = mkdtempSync(join(tmpdir(), 'check-'));
   try {
     const index = { GIT_INDEX_FILE: join(folder, 'index') };
-    run('git', ['add', '-A'], index);
-    return run('git', ['write-tree'], index).text;
+    if (!run('git', ['add', '-A'], index).ok) return null;
+    const { ok, text } = run('git', ['write-tree'], index);
+    return ok ? text : null;
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
@@ -39,13 +40,13 @@ const unchanged = ['origin/develop', 'origin/main'].some((branch) => {
   const { ok, text } = run('git', ['rev-parse', '--verify', '--quiet', `${branch}^{tree}`]);
   return ok && text === files;
 });
-if (unchanged || state.passed === files) process.exit(0);
+if (files && (unchanged || state.passed === files)) process.exit(0);
 
 let result = { ok: true, text: '' };
 if (!existsSync(join(root, 'node_modules'))) result = run('npm', ['ci']);
 if (result.ok) result = run('npm', ['run', 'check']);
 if (result.ok) {
-  save({ passed: files });
+  save(files ? { passed: files } : {});
   process.exit(0);
 }
 
