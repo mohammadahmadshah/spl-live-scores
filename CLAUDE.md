@@ -15,7 +15,10 @@ Read `docs/brief.md` before starting any task.
   Put its verdict in the pull request. If you disagree with it, or it still fails
   after three rounds, leave the pull request open for the owner.
 - Merge into `develop` through a pull request once its checks and the overseer
-  pass. Never push to it directly. Then close the issue, because GitHub only does that for `main`.
+  pass. Never push to it directly. Then close the issue, because GitHub only does
+  that for `main`.
+- A session starts with a report on these checks. If a part is missing, say so
+  before doing anything else.
 - Never push to `main` and never merge into it. Only the owner does.
 - Never put anything online, or change the online database, without the owner's
   explicit OK.
