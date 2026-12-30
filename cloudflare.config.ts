@@ -12,7 +12,7 @@ export default defineConfig({
     },
     env: {
       ASSETS: bindings.assets(),
-      DB: bindings.d1({ name: 'spl-live-scores' }),
+      DB: bindings.d1({ id: 'c5ec150c-3dc5-40d3-877a-c9b77f35b551', name: 'spl-live-scores' }),
       ADMIN_PASSWORD: bindings.secret(),
       // Slows down guessing the password and flooding the scorer requests.
       ATTEMPTS: bindings.rateLimit({
