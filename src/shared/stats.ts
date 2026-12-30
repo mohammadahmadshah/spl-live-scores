@@ -37,7 +37,7 @@ export type BowlingStats = {
 export type PlayerStats = {
   batting: BattingStats[];
   bowling: BowlingStats[];
-  /** Confirmed matches with a result. */
+  /** Matches with a result, confirmed or not. */
   matches: number;
   /** How many of those have at least one player's figures. */
   withCards: number;
@@ -51,7 +51,7 @@ const plus = (a: number | null, b: number | null) => (a === null || b === null ?
 export function playerStats(matches: readonly MatchView[]): PlayerStats {
   const batting = new Map<string, BattingStats & { uncertain: boolean }>();
   const bowling = new Map<string, BowlingStats>();
-  const played = matches.filter((match) => match.confirmed && match.result);
+  const played = matches.filter((match) => match.result);
   let withCards = 0;
   let complete = 0;
 

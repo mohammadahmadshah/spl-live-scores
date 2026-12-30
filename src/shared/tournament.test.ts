@@ -88,11 +88,11 @@ describe('who is through', () => {
     ]);
   });
 
-  test('the final waits for both confirmed semi-finals', () => {
+  test('the final waits for both semi-finals, not for an admin', () => {
     const first = won('semi-final', '1', 'Greys', 'Reds');
     const second = won('semi-final', '2', 'Pinks', 'Blues');
     const open = { ...second, confirmed: false };
-    expect(names([...super8, first, open])[2]).toEqual(['Greys', null]);
-    expect(names([...super8, first, second])[2]).toEqual(['Greys', 'Pinks']);
+    expect(names([...super8, first, open])[2]).toEqual(['Greys', 'Pinks']);
+    expect(names([...super8, first])[2]).toEqual(['Greys', null]);
   });
 });

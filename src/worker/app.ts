@@ -1,7 +1,7 @@
 import { type Context, Hono } from 'hono';
 import type { MatchesResponse, MatchResponse, StatsResponse, TablesResponse } from '../shared/api';
 import { HistoryError } from '../shared/history';
-import { MatchError } from '../shared/match';
+import { MatchError, unconfirmed } from '../shared/match';
 import { ScoringError } from '../shared/scoring';
 import { playerStats } from '../shared/stats';
 import { shareText } from '../shared/text';
@@ -55,13 +55,22 @@ export function createApp() {
       store.teams(),
       store.matches(),
     ]);
-    return c.json({ sample, ...tournament(teams, matches) } satisfies TablesResponse);
+    return c.json({
+      sample,
+      ...tournament(teams, matches),
+      unconfirmed: unconfirmed(matches),
+    } satisfies TablesResponse);
   });
 
   app.get('/api/stats', async (c) => {
     const store = createStore(c.env.DB);
-    const [sample, matches] = await Promise.all([store.isSample(), store.confirmedMatches()]);
-    return c.json({ sample, stats: playerStats(matches) } satisfies StatsResponse);
+    const [sample, matches] = await Promise.all([store.isSample(), store.finishedMatches()]);
+    return c.json({
+      sample,
+      stats: playerStats(matches),
+      // A no result has no player figures.
+      unconfirmed: unconfirmed(matches.filter((match) => match.result)),
+    } satisfies StatsResponse);
   });
 
   /** Who a private link belongs to, and whether it works yet. */
