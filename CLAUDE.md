@@ -10,8 +10,15 @@ Read `docs/brief.md` before starting any task.
   issue. Create an issue before starting work that has none.
 - Keep going through agreed issues without asking at every step. Stop when
   something needs the owner: a decision, access, or a question in the brief.
-- Merge into `develop` through a pull request once its checks pass. Never push to
-  it directly. Then close the issue, because GitHub only does that for `main`.
+- Before merging, have the `overseer` agent check the pull request once. Give it
+  the numbers, not your own summary. Fix what it proves is wrong and ask it again.
+  Put its verdict in the pull request. If you disagree with it, or it still fails
+  after three rounds, leave the pull request open for the owner.
+- Merge into `develop` through a pull request once its checks and the overseer
+  pass. Never push to it directly. Then close the issue, because GitHub only does
+  that for `main`.
+- A session starts with a report on these checks. If a part is missing, say so
+  before doing anything else.
 - Never push to `main` and never merge into it. Only the owner does.
 - Never put anything online, or change the online database, without the owner's
   explicit OK.
@@ -35,7 +42,8 @@ Read `docs/brief.md` before starting any task.
 - Validate on the server. Never trust the client for scores or permissions.
 - Store balls as an integer: 11.2 overs is 68 balls.
 - Never connect to the live SPL website's database.
-- Run `npm run check` before opening a pull request.
+- Run `npm run check` before opening a pull request. Claude Code also runs it when
+  you finish, and does not let you stop while it fails.
 - For a change to a screen, also use it in a browser as the person it is for:
   viewer, scorer or admin. Passing tests are not enough to call it done.
 
