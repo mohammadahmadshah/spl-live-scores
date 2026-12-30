@@ -88,6 +88,8 @@ export type InningsState = {
   extras: number;
   /** Deliveries in the current over, or the last one if it has just ended. Empty when not known. */
   thisOver: BallEvent[];
+  /** The next ball is a free hit. */
+  freeHit: boolean;
   /** `not-seen`: it is over, but the last score seen is not the final one. */
   end: 'all-out' | 'overs-complete' | 'target-reached' | 'not-seen' | null;
 };
@@ -110,6 +112,25 @@ export function overFits(over: readonly BallEvent[], { runs, wickets, balls }: T
 
 const isCount = (value: number) => Number.isInteger(value) && value >= 0;
 
+/** The ways a batter can be out that a scorer can choose. */
+export const DISMISSALS = ['bowled', 'caught', 'lbw', 'run out', 'stumped', 'hit wicket'] as const;
+export type Dismissal = (typeof DISMISSALS)[number];
+
+/** Whether the next ball is a free hit. It follows a no-ball, and a wide does not use it up. */
+const freeHitAfter = ({ extra }: BallEvent, before: boolean) =>
+  extra === 'no-ball' || (extra === 'wide' && before);
+
+/** How a batter can be out on this ball. */
+export function possibleDismissals(
+  extra: Extra | undefined,
+  freeHit: boolean,
+): readonly Dismissal[] {
+  if (freeHit || extra === 'no-ball') return ['run out'];
+  if (extra === 'wide') return ['run out', 'stumped', 'hit wicket'];
+  if (extra) return ['run out'];
+  return DISMISSALS;
+}
+
 export const isLegal = (ball: BallEvent) => ball.extra !== 'wide' && ball.extra !== 'no-ball';
 
 function endOf(
@@ -128,6 +149,7 @@ export const emptyInnings = (): InningsState => ({
   balls: 0,
   extras: 0,
   thisOver: [],
+  freeHit: false,
   end: null,
 });
 
@@ -146,12 +168,16 @@ export function applyEvent(
       throw new ScoringError(`Overs must be between 0 and ${rules.overs}.`);
     }
     // Always allowed, even after the innings has ended, so a mistake can be fixed.
+    const thisOver = event.over && overFits(event.over, event) ? event.over : [];
+    // A free hit is still to come as long as no other ball has counted.
+    const waiting = balls === state.balls && state.freeHit;
     return {
       runs,
       wickets,
       balls,
       extras: Math.min(state.extras, runs),
-      thisOver: event.over && overFits(event.over, event) ? event.over : [],
+      thisOver,
+      freeHit: thisOver.reduce((free, ball) => freeHitAfter(ball, free), waiting),
       end: endOf({ runs, wickets, balls }, rules),
     };
   }
@@ -187,6 +213,7 @@ export function applyEvent(
     ...next,
     extras: state.extras + penalty + (runsAreExtras ? event.runs : 0),
     thisOver: overHasEnded ? [event] : [...state.thisOver, event],
+    freeHit: freeHitAfter(event, state.freeHit),
     end: endOf(next, rules),
   };
 }

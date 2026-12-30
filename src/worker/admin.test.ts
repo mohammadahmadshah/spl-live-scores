@@ -165,6 +165,22 @@ describe('entering a finished match', () => {
     const innings = [total('Blues', 142, 7, 120), total('Reds', 142, 7, 120)];
     await act({ type: 'result', innings });
     expect((await act({ type: 'confirm', value: true })).status).toBe(422);
+    const result = async () =>
+      (await call<MatchResponse>('GET', '/api/matches/1')).body.match.result?.team;
+    expect((await act({ type: 'super-over', winner: 'Blues' })).status).toBe(200);
+    expect(await result()).toBe('Blues');
+    // The wrong side was tapped.
+    expect((await act({ type: 'super-over', winner: null })).status).toBe(200);
+    expect(await result()).toBeUndefined();
+    await act({ type: 'super-over', winner: 'Blues' });
+    // A scorecard does not change the score, so the winner stays.
+    const card = { type: 'card', batting: [], bowling: [], complete: false };
+    const update = { requestId: 'card', innings: 1, team: 'Blues', event: card };
+    expect((await call('POST', '/api/matches/1/scores', update)).status).toBe(200);
+    expect(await result()).toBe('Blues');
+    // New scores need a new super over.
+    await act({ type: 'result', innings });
+    expect(await result()).toBeUndefined();
     expect((await act({ type: 'super-over', winner: 'Reds' })).status).toBe(200);
     expect((await act({ type: 'confirm', value: true })).status).toBe(200);
   });

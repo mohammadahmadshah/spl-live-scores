@@ -12,16 +12,42 @@ import { RequestError, request } from '../request';
 
 type Waiting = Omit<ScoreUpdate, 'requestId'> & { requestId: string };
 
+/** `lost` is how many taps did not count. */
+type Refusal = { message: string; lost: number; undo: boolean };
+
 const RETRY = 3000;
+/** Older than this, the match has moved on without them. */
+const KEEP_FOR = 6 * 60 * 60 * 1000;
+
+const queueKey = (id: string) => `waiting-${id}`;
+
+/** Taps that had not arrived when the page was closed or loaded again. */
+function readQueue(id: string): Waiting[] {
+  try {
+    const saved = JSON.parse(localStorage.getItem(queueKey(id)) ?? 'null');
+    return saved && Date.now() - saved.at < KEEP_FOR ? saved.taps : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveQueue(id: string, taps: Waiting[]) {
+  try {
+    if (taps.length === 0) localStorage.removeItem(queueKey(id));
+    else localStorage.setItem(queueKey(id), JSON.stringify({ at: Date.now(), taps }));
+  } catch {
+    // Private browsing. They are only lost if the page loads again.
+  }
+}
 
 /** Loads a match for scoring and sends each tap in order, trying again until it arrives. */
 export function useScoring(id: string, token: string | undefined) {
   const [data, setData] = useState<ScoringResponse | null>(null);
   const [failure, setFailure] = useState<RequestError | null>(null);
-  const [refused, setRefused] = useState<string | null>(null);
-  const [waiting, setWaiting] = useState<Waiting[]>([]);
+  const [refused, setRefused] = useState<Refusal | null>(null);
+  const [waiting, setWaiting] = useState(() => readQueue(id));
   const [offline, setOffline] = useState(false);
-  const queue = useRef<Waiting[]>([]);
+  const queue = useRef(waiting);
   const sending = useRef(false);
 
   const reload = useCallback(async () => {
@@ -71,23 +97,31 @@ export function useScoring(id: string, token: string | undefined) {
           continue;
         }
         // Refused. What came after it was tapped on top of a score that does not exist.
+        const lost = queue.current.length;
+        const undo = next.event.type === 'undo';
         queue.current = [];
-        setRefused((error as Error).message);
+        setRefused({ message: (error as Error).message, lost, undo });
         await reload();
       }
+      saveQueue(id, queue.current);
       setWaiting(queue.current);
     }
     sending.current = false;
   }, [id, token, reload]);
 
+  useEffect(() => {
+    void flush();
+  }, [flush]);
+
   const send = useCallback(
     (update: Omit<ScoreUpdate, 'requestId'>) => {
       setRefused(null);
       queue.current = [...queue.current, { ...update, requestId: crypto.randomUUID() }];
+      saveQueue(id, queue.current);
       setWaiting(queue.current);
       void flush();
     },
-    [flush],
+    [id, flush],
   );
 
   return { data, failure, refused, waiting, offline, send };

@@ -6,6 +6,7 @@ import {
   type InningsEvent,
   matchResult,
   parseOvers,
+  possibleDismissals,
   runRate,
   scoreInnings,
 } from './scoring';
@@ -162,6 +163,7 @@ test('undo: dropping the last event removes everything it did', () => {
     balls: 6,
     extras: 0,
     thisOver: six,
+    freeHit: false,
     end: null,
   });
 });
@@ -209,5 +211,39 @@ describe('rates and results', () => {
       winner: 'first',
       byRuns: 1,
     });
+  });
+});
+
+describe('free hits', () => {
+  const over = (...events: InningsEvent[]) => scoreInnings(events, T20).freeHit;
+  const noBall = ball(0, { extra: 'no-ball' });
+  const wide = ball(0, { extra: 'wide' });
+
+  test('follow a no-ball, and last until a ball counts', () => {
+    expect(over()).toBe(false);
+    expect(over(ball(1), noBall)).toBe(true);
+    expect(over(noBall, wide)).toBe(true);
+    expect(over(noBall, noBall)).toBe(true);
+    expect(over(noBall, ball(0))).toBe(false);
+    expect(over(noBall, ball(1, { extra: 'bye' }), wide)).toBe(false);
+    expect(over(wide)).toBe(false);
+    // Correcting the runs does not use it up, but a score after another ball does.
+    const corrected = (overs: string): InningsEvent =>
+      ({ ...set(9, 0, overs), correction: true }) as InningsEvent;
+    expect(over(ball(1), noBall, corrected('0.1'))).toBe(true);
+    // Somebody else takes over at the same score.
+    expect(over(ball(1), noBall, corrected('0.1'), set(9, 0, '0.1'))).toBe(true);
+    // The same with a wide in between, which is then all that is known of the over.
+    const takeOver = { ...set(10, 0, '0'), over: [wide] } as InningsEvent;
+    expect(over(noBall, corrected('0'), wide, takeOver)).toBe(true);
+    expect(over(ball(1), noBall, corrected('0.2'))).toBe(false);
+  });
+
+  test('leave only a run out', () => {
+    expect(possibleDismissals(undefined, true)).toEqual(['run out']);
+    expect(possibleDismissals('wide', true)).toEqual(['run out']);
+    expect(possibleDismissals('no-ball', false)).toEqual(['run out']);
+    expect(possibleDismissals('wide', false)).not.toContain('bowled');
+    expect(possibleDismissals(undefined, false)).toContain('bowled');
   });
 });

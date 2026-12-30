@@ -76,6 +76,16 @@ a {
 
 /* Header */
 
+.back-to-admin {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 var(--gutter);
+  background: var(--ink);
+  color: #fff;
+  font-weight: 600;
+}
+
 .bar {
   display: flex;
   align-items: center;
@@ -280,8 +290,9 @@ a {
   display: contents;
 }
 
-/* On a phone the current over and the stream come before the chart. */
+/* On a phone the current over, the stream and the summary come before the chart. */
 .this-over,
+.summary,
 .stream-link {
   order: -1;
 }
@@ -290,6 +301,14 @@ a {
   display: flex;
   flex-direction: column;
   gap: 14px;
+}
+
+.free-hit {
+  align-self: flex-start;
+  padding: 4px 10px;
+  background: var(--gold);
+  color: var(--on-gold);
+  font-weight: 700;
 }
 
 .balls {
@@ -400,10 +419,6 @@ a {
   background: var(--ink);
 }
 
-.wicket-dot.none {
-  visibility: hidden;
-}
-
 .overs {
   display: grid;
   grid-template-columns: repeat(var(--overs), minmax(0, 1fr));
@@ -426,8 +441,24 @@ a {
   gap: 1px;
 }
 
-.bars > span {
+.bar-side {
   flex: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+.bar-side > .wicket-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+}
+
+.bar-side > :last-child {
+  width: 100%;
 }
 
 .over-label {
@@ -450,24 +481,121 @@ a {
   display: inline;
 }
 
-.earlier li {
-  display: grid;
-  grid-template-columns: 28px 1fr auto;
-  align-items: center;
-  gap: 4px;
-  min-height: 44px;
-  border-top: 1px solid var(--line);
-  font-size: 15px;
-}
-
-.earlier ol {
+.earlier table {
+  width: 100%;
   margin-top: 10px;
+  border-collapse: collapse;
 }
 
-.earlier-balls {
-  font-size: 16px;
+.earlier th,
+.earlier td {
+  height: 44px;
+  padding: 6px 0 6px 12px;
+  border-top: 1px solid var(--line);
+  text-align: right;
+  font-size: 15px;
+  font-weight: 400;
+}
+
+.earlier thead th {
+  height: 32px;
+  border-top: 0;
+  color: var(--quiet);
+  font-size: 13px;
+}
+
+.earlier tr > :first-child {
+  width: 34px;
+  padding-left: 0;
+  text-align: left;
+  color: var(--quiet);
+}
+
+.earlier tr > :nth-child(2) {
+  text-align: left;
+}
+
+.earlier tr > :nth-child(3) {
+  width: 44px;
+}
+
+.earlier tr > :last-child {
+  width: 64px;
+  font-weight: 700;
+}
+
+.over-balls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.over-balls li {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  height: 26px;
+  padding: 0 3px;
   font-weight: 600;
-  word-spacing: 0.4em;
+}
+
+.over-balls .boundary {
+  background: var(--team);
+  color: #fff;
+}
+
+.over-balls .wicket {
+  background: var(--ink);
+  color: #fff;
+}
+
+.over-balls .small {
+  font-size: 13px;
+}
+
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.summary-side {
+  padding-top: 10px;
+  border-top: 2px solid var(--team);
+}
+
+.summary h3 {
+  margin: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 17px;
+}
+
+.summary h3 .quiet {
+  font-weight: 400;
+}
+
+.summary-best {
+  margin-top: 6px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 24px;
+}
+
+.summary-best li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 0;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.summary-best li > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .scorecard {

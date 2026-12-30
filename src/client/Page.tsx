@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { isMarkedAdmin } from './adminMark';
 
 const LINKS = [
   ['/', 'Matches'],
@@ -22,6 +23,18 @@ export function SiteBar() {
         ))}
       </ul>
     </nav>
+  );
+}
+
+/** For an admin outside the admin area. A match leads to the same match in there. */
+export function BackToAdmin() {
+  const { pathname } = window.location;
+  if (!isMarkedAdmin()) return null;
+  const id = /^\/(?:match|score)\/(\d+)/.exec(pathname)?.[1];
+  return (
+    <a className="back-to-admin" href={id ? `/admin/match/${id}` : '/admin'}>
+      Back to admin
+    </a>
   );
 }
 

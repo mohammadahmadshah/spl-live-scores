@@ -59,7 +59,10 @@ export type OverSummary = {
 export type InningsView = InningsState & {
   team: string;
   runRate: number | null;
-  /** Finished overs whose runs are known. Overs before a late start or a correction are missing. */
+  /**
+   * Finished overs whose runs are known, and the last over even if the innings ended inside it.
+   * Overs before a late start or a correction are missing.
+   */
   overs: OverSummary[];
   /** Left out of lists of matches. */
   card: Scorecard | null;
@@ -206,6 +209,20 @@ export function summariseOvers(events: readonly InningsEvent[], rules: InningsRu
     }
     const seen = known || partial === 0 ? inOver : null;
     current = { index, start, seen };
+  }
+
+  // The innings can end part way through an over. When it was only said to be over, what happened in
+  // that over is not known.
+  const { start, seen, index } = current;
+  const last = events.findLast(({ type }) => type !== 'card');
+  if (state.end && last?.type !== 'end' && start && seen?.length) {
+    const runs = state.runs - start.runs;
+    const wickets = state.wickets - start.wickets;
+    const adds = (list: number[]) => list.reduce((sum, value) => sum + value, 0);
+    if (runs === adds(seen.map(ballRuns)) && wickets === seen.filter((b) => b.wicket).length) {
+      const total = { runs: state.runs, wickets: state.wickets };
+      overs.push({ number: index + 1, runs, wickets, balls: seen, total });
+    }
   }
   return { state, overs };
 }
