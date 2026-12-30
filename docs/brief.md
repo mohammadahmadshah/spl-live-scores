@@ -1,66 +1,114 @@
 # Project brief
 
-Live scores for SPL (Super Premier League), an online Cricket 26 league, first
-used for its T20 World Cup, which starts on 29 December 2026.
+SPL Live shows live scores for SPL (Super Premier League), an online Cricket 26
+league. It starts with SPL's T20 World Cup, which began on 29 December 2026.
+
+This file holds the goal, the decisions and what is still open. The open GitHub
+issues hold the work that is left.
 
 ## Goal
 
-A public page showing the live score of ongoing matches. It runs on its own, so
-the main SPL website can link to it now and integrate it later.
+**Scores are read automatically from the game or from players' streams.** That
+is the point of the project. Scoring by hand is the fallback, for matches that
+cannot be read and for corrections.
+
+The site should give viewers the whole picture without opening the SPL website:
+live scores, fixtures, results, points, knockouts, scorecards and sortable
+player stats. All of it fills in from match data.
 
 ## Constraints
 
-- Players are on PC and PlayStation. They must not have to install anything or
-  do any extra work.
-- Any member watching a match can score it, ball by ball or over by over, on a
-  page that takes one tap.
+- Players are on PC and PlayStation. They install nothing and get no extra
+  steps, including one-time setups.
+- The owner does not want to keep a computer running to read scores.
+- No readable picture and no scorer means no live score. That is acceptable.
+- Usually one to three matches run at once.
+- Usually each side streams its own batting, so a match has two streams. Most
+  are on YouTube, some on Twitch. Some players cannot stream.
+- Score bars differ. PC players can use mods that change them.
 - We found no public live score API for Cricket 26.
-- Several matches can run at once, usually one to three.
-- Usually the batting side streams its own innings, so a match often has two
-  streams. Streams are mostly on YouTube, sometimes on Twitch.
+- SPL is the official record. The two sites may disagree. Every page says that
+  results are decided on splgaming.com and that nothing here can be used in a
+  dispute. Never use the word "unofficial" on the site.
+- Team uploads, availability and submitting results stay on the SPL website.
 
-## Tournament format
+## Tournament
 
-- 16 teams, 20 overs a side.
-- Group stage: 4 groups of 4, top 2 qualify (24 matches).
+- 16 teams, 20 overs a side, 39 matches.
+- Groups: 4 groups of 4, top 2 qualify (24 matches).
 - Super 8: 2 groups of 4, top 2 qualify (12 matches).
-- Semi-finals and final (3 matches). That makes 39 matches.
+- Semi-finals and final (3 matches).
+- No ties. Level scores go to a super over, and its winner gets the 2 points.
 
-## Scope, in order
+## Decided
 
-1. Scorer page and public match page.
-2. World Cup fixtures, results and points tables.
-3. Player statistics that can be sorted.
-4. Reading scores from streams automatically, only if it proves accurate.
+- **Hosting:** Cloudflare, starting on the free plan. React for the site, Hono on
+  Workers for the API, D1 for the database, Durable Objects for live updates.
+- **One entry point for scores:** readers, scorers and the admin send the same
+  kind of update to `POST /api/matches/:id/scores`. A new source needs no change
+  to the site.
+- **Never guess:** what is not known stays blank. A person's score beats an
+  automatic reading. Automatic readings may only move a score the way cricket
+  allows.
+- **Scorers** need no account. The admin sends a private link, or approves
+  someone who asks.
+- **Design:** the owner approved the current direction "for now" on 29 December
+  2026. Archivo typeface, flat blocks in the colour of the batting side, dark ink
+  on a pale ground, gold for live. The values are in `src/client/styles.css` and
+  `src/client/teams.ts`.
 
-## Proposed design (not agreed yet)
+## Built
 
-One score API that accepts several sources, so the public page never depends on
-where a score came from.
+Checked on 30 December 2026 on a local copy with sample data, in a desktop
+browser at 360px and 1280px wide:
 
-- `matches`: teams, stage, group, stream links, status, result
-- `innings`: match, number, batting team, runs, wickets, balls bowled
-- `score_updates`: an append-only log with the source, time, and whether the
-  update was accepted
+- Home, match, points table and stats pages
+- Asking to score, approval, scoring by ball, undo, losing the connection, and
+  switching a scorer off
+- Automatic readings accepted, impossible ones refused, and a person taking over
+- Admin sign-in, entering and confirming a result, and adding knockout matches
 
-Rules for automatic sources:
+**Not tested:** a real phone, a real stream, the site on Cloudflare, the WhatsApp
+preview, and many viewers at once.
 
-- Runs, wickets and balls never go down within an innings.
-- Publish only after two matching readings in a row.
-- Manual corrections override everything.
+## Automatic reading: what we know
 
-Do not assume one score bar layout. PC players can use mods that change it.
+The test code is on the branch `experiment/score-reader`. Nothing on the site
+reads a picture yet. Full figures are in #15 and #29.
 
-## Public page
+- Six recordings from one PC, two score bar designs. At 720p no runs or overs
+  were wrong and 88% of balls were picked up. At 480p it is not good enough.
+- One full match was replayed through the entry point. The winner and margin were
+  right. The first innings was one wicket short, and scorecards had gaps.
+- The bar often does not show the last ball of an innings. The game shows full
+  scorecards at the break and at the end, and reading those should fill the gaps.
+- General text recognition misreads digits. Learn the digits of each score bar
+  from readings that the run rate on the bar confirms.
+- A server cannot watch YouTube: its terms do not allow it and it blocked the
+  test. Do not try to get around that.
+- Twitch offers a picture about every 5 minutes. That can keep a score roughly
+  current, but cannot give scorecards or a reliable result.
+- Not tested: PlayStation, other players' score bars, real stream quality.
 
-- No login needed to view.
-- Lists live, upcoming and finished matches, with one page per match.
-- Shows score, overs, run rate, target, required rate, stream link and when the
-  score was last updated. A stale score must be obvious.
-- Every match has its own link with a preview for WhatsApp.
+**Proposed, not agreed:** a page where one PC player shares the Cricket 26
+window, or a viewer shares the tab with the stream. The page reads the score bar
+on that computer and sends only the score. It costs one click per match, which
+goes against "no extra steps", so the owner decides. Unknown: whether it slows
+the game, and whether it keeps reading in full screen.
 
-## Still open
+## Test site
 
-- Technology and hosting
-- Who can enter scores, and how they get access
-- Groups, teams and fixtures
+- The Cloudflare database holds the 16 real teams, the 24 group fixtures and one
+  result. No start times, squads or other results.
+- The Worker is a placeholder. The site is not online.
+- The owner still has to set the `ADMIN_PASSWORD` secret and connect this
+  repository under Builds, for the `develop` branch. After that, every merge into
+  `develop` updates the test site. Connecting it is the OK for that site only.
+
+## Questions for the owner
+
+1. Is one click per match from one PC player acceptable?
+2. How many points does a no result give? The site assumes 1 each.
+3. How are teams level on points separated? The site assumes net run rate.
+4. Which group places go into which Super 8 group?
+5. What happens when a knockout match has no result?
