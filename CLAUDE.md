@@ -46,6 +46,8 @@ Read `docs/brief.md` before starting any task.
   you finish, and does not let you stop while it fails.
 - For a change to a screen, also use it in a browser as the person it is for:
   viewer, scorer or admin. Passing tests are not enough to call it done.
+- Open an issue for anything real under "Also noticed" in the overseer's verdict.
+  Do not drop it because it was outside the task.
 
 ## Design
 
