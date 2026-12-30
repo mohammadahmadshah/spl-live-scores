@@ -65,7 +65,9 @@ test('where the match stands', () => {
   expect(situationText(match({ innings: innings(164, 4, '19.5') }))).toBe(
     'Blues need 1 run from 1 ball',
   );
-  expect(situationText(match({ innings: innings(165, 7, '19.5') }))).toBe('Blues won by 3 wickets');
+  expect(situationText(match({ innings: innings(165, 7, '19.5') }))).toBe(
+    'Blues won by 3 wickets with 1 ball left',
+  );
   expect(situationText(match({ innings: innings(163, 7, '20') }))).toBe('Reds won by 1 run');
   const level = { innings: innings(164, 7, '20') };
   expect(situationText(match(level))).toBe('Scores level. Super over to come.');

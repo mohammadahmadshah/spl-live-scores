@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { afterBall, type Crease } from '../../shared/crease';
 import { type MatchView, overNumber } from '../../shared/match';
 import {
+  BALLS_PER_OVER,
   type BallEvent,
   type Extra,
   formatOvers,
@@ -29,16 +30,29 @@ const NOBODY: Crease = { striker: '', partner: '', bowler: '' };
 
 const isSecondInnings = ({ innings: [first, second] }: MatchView) => Boolean(second || first?.end);
 
-/** Remembers the names in case the phone loads the page again in the middle of an over. */
+/** Who was at the crease after each tap, newest last. Undo goes back through it. */
 const creaseKey = (id: string, second: boolean) => `crease-${id}-${second ? 2 : 1}`;
-function readCrease(id: string, second: boolean): Crease {
+
+/** Read again when the phone loads the page in the middle of an over. */
+function readCreases(id: string, second: boolean): Crease[] {
   try {
-    const saved = localStorage.getItem(creaseKey(id, second));
-    return saved ? { ...NOBODY, ...(JSON.parse(saved) as Crease) } : NOBODY;
+    const saved: unknown = JSON.parse(localStorage.getItem(creaseKey(id, second)) ?? '[]');
+    if (Array.isArray(saved) && saved.length > 0) return saved as Crease[];
   } catch {
-    return NOBODY;
+    // Private browsing, or nothing useful was saved.
+  }
+  return [NOBODY];
+}
+
+function saveCreases(id: string, second: boolean, creases: Crease[]) {
+  try {
+    localStorage.setItem(creaseKey(id, second), JSON.stringify(creases));
+  } catch {
+    // Private browsing. The names are only lost if the page loads again.
   }
 }
+
+const withoutLast = (creases: Crease[]) => (creases.length > 1 ? creases.slice(0, -1) : creases);
 
 export function ScorePage({ id, token }: { id: string; token: string | undefined }) {
   const scoring = useScoring(id, token);
@@ -73,9 +87,7 @@ function Scoring({
   const [extra, setExtra] = useState<Extra | null>(null);
   const [wicket, setWicket] = useState(false);
   const [setting, setSetting] = useState(false);
-  const [creases, setCreases] = useState<Crease[]>(() => [
-    readCrease(match.id, isSecondInnings(match)),
-  ]);
+  const [creases, setCreases] = useState(() => readCreases(match.id, isSecondInnings(match)));
 
   const [first, second] = match.innings;
   const isSecond = isSecondInnings(match);
@@ -84,13 +96,7 @@ function Scoring({
   const target = isSecond ? (match.target ?? undefined) : undefined;
   const now = withWaiting(saved, waiting, { overs: match.overs, target });
   const crease = creases.at(-1) ?? NOBODY;
-  useEffect(() => {
-    try {
-      localStorage.setItem(creaseKey(match.id, isSecond), JSON.stringify(crease));
-    } catch {
-      // Private browsing. The names are only lost if the page loads again.
-    }
-  }, [match.id, isSecond, crease]);
+  useEffect(() => saveCreases(match.id, isSecond, creases), [match.id, isSecond, creases]);
   const someoneElse = scoredBy && !scoredBy.you ? scoredBy.name : null;
   const innings = isSecond ? 2 : 1;
 
@@ -181,7 +187,8 @@ function Scoring({
           <button
             type="button"
             className="button"
-            onClick={() =>
+            onClick={() => {
+              setCreases((old) => [...old, crease]);
               send({
                 innings,
                 team,
@@ -193,8 +200,8 @@ function Scoring({
                   balls: now.balls,
                   over: now.thisOver,
                 },
-              })
-            }
+              });
+            }}
           >
             Take over
           </button>
@@ -248,6 +255,11 @@ function Scoring({
                 ) : (
                   <>
                     <h2>{doing ? `Runs with the ${doing}` : 'Runs on this ball'}</h2>
+                    {(extra === 'wide' || extra === 'no-ball') && (
+                      <p className="quiet">
+                        The 1 for the {doing} is already counted. Tap 0 if there was nothing more.
+                      </p>
+                    )}
                     <div className="pad-runs">
                       {RUNS.map((runs) => (
                         <button
@@ -279,6 +291,15 @@ function Scoring({
                     </button>
                   ))}
                 </div>
+                {match.innings.length === 0 && waiting.length === 0 && (
+                  <button
+                    type="button"
+                    className="pad-cancel"
+                    onClick={() => setBattingFirst(null)}
+                  >
+                    {team} are not batting first
+                  </button>
+                )}
                 {!wicket && (
                   <button type="button" className="pad-wicket" onClick={() => setWicket(true)}>
                     Wicket
@@ -292,7 +313,11 @@ function Scoring({
               type="button"
               disabled={waiting.length > 0 || match.confirmed || match.innings.length === 0}
               onClick={() => {
-                setCreases((old) => (old.length > 1 ? old.slice(0, -1) : old));
+                // Before the first ball of the chase, this takes back the last one of the innings
+                // before it.
+                if (isSecond && !second) {
+                  saveCreases(match.id, false, withoutLast(readCreases(match.id, false)));
+                } else setCreases(withoutLast);
                 send({ event: { type: 'undo' } });
               }}
             >
@@ -310,7 +335,9 @@ function Scoring({
           {setting && (
             <SetScore
               now={now}
+              overs={match.overs}
               onSave={(event) => {
+                setCreases((old) => [...old, crease]);
                 send({ innings, team, event });
                 setSetting(false);
               }}
@@ -338,9 +365,11 @@ function Scoring({
 
 function SetScore({
   now,
+  overs: allOvers,
   onSave,
 }: {
   now: { runs: number; wickets: number; balls: number };
+  overs: number;
   onSave: (
     event:
       | { type: 'set'; runs: number; wickets: number; balls: number; correction: true }
@@ -389,7 +418,9 @@ function SetScore({
       </Form>
       {now.balls > 0 && (
         <button type="button" className="button plain" onClick={() => onSave({ type: 'end' })}>
-          The innings is over
+          {now.balls >= allOvers * BALLS_PER_OVER - 1
+            ? 'The innings is over'
+            : 'All out, the innings is over'}
         </button>
       )}
     </section>

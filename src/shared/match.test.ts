@@ -199,3 +199,21 @@ test('only confirmed results reach the table', () => {
   );
   expect(table[0]).toMatchObject({ team: 'Reds', won: 1, noResult: 1, points: 3 });
 });
+
+test('the over in which the match ends is kept', () => {
+  const first = { team: 'Blues', events: [set(10, 10, '3')] };
+  const six: InningsEvent = { type: 'ball', runs: 6 };
+  const wide: InningsEvent = { type: 'ball', runs: 0, extra: 'wide' };
+  const oversOf = (...events: InningsEvent[]) =>
+    matchView(record({ innings: [first, { team: 'Reds', events }] })).innings[1]?.overs.filter(
+      ({ number }) => number > 1,
+    );
+  const total = { runs: 11, wickets: 0 };
+  expect(oversOf(set(4, 0, '1'), wide, six)).toEqual([
+    { number: 2, runs: 7, wickets: 0, balls: [wide, six], total },
+  ]);
+  // Won off a wide, before a ball of the over counted.
+  expect(oversOf(set(10, 0, '1'), wide)).toMatchObject([{ number: 2, runs: 1, total }]);
+  // Set straight to the winning score, so nobody knows how it got there.
+  expect(oversOf(set(4, 0, '1'), set(11, 0, '1.3'))).toEqual([]);
+});

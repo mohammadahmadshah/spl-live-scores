@@ -43,7 +43,7 @@ export function situationText(match: MatchView): string | null {
     if ('bySuperOver' in match.result) return `${team} won the super over`;
     return 'byRuns' in match.result
       ? `${team} won by ${count(match.result.byRuns, 'run')}`
-      : `${team} won by ${count(match.result.byWickets, 'wicket')}`;
+      : `${team} won by ${count(match.result.byWickets, 'wicket')}${match.result.ballsLeft > 0 ? ` with ${count(match.result.ballsLeft, 'ball')} left` : ''}`;
   }
   if (match.status === 'finished') return 'The final score was not seen';
   if (match.status === 'super-over') return 'Scores level. Super over to come.';
