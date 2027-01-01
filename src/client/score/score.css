@@ -119,6 +119,15 @@
   flex-direction: column;
   gap: 10px;
   padding: 14px 20px 6px;
+  /* The buttons just changed under the thumb. The second half of a double tap must not count. */
+  animation: settle 0.35s;
+}
+
+@keyframes settle {
+  0%,
+  99% {
+    pointer-events: none;
+  }
 }
 
 .pad button,
@@ -193,7 +202,10 @@
   color: #fff;
 }
 
-.pad .pad-cancel {
+.scoring .pad-cancel {
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
   min-height: 48px;
   border: 0;
   background: none;

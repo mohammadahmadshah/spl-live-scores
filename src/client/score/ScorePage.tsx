@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { afterBall, type Crease } from '../../shared/crease';
+import {
+  afterBall,
+  type Crease,
+  isNamed,
+  nextToName,
+  rename,
+  whoLeft,
+  without,
+} from '../../shared/crease';
 import { closedBecause, type InningsView, type MatchView, overNumber } from '../../shared/match';
 import {
   BALLS_PER_OVER,
@@ -16,7 +24,7 @@ import type { ScoringResponse } from '../../shared/updates';
 import { Field, Form } from '../form';
 import { MessagePage, SampleNotice } from '../Page';
 import { teamStyle } from '../teams';
-import { Players, WicketPad } from './Players';
+import { NextPlayer, Openers, Players, WicketPad } from './Players';
 import { useScoring, withWaiting } from './useScoring';
 
 const RUNS = [0, 1, 2, 3, 4, 6];
@@ -116,6 +124,16 @@ function Scoring({
   const mine = waiting.filter((update) => (update.innings ?? innings) === innings);
   const now = withWaiting(saved, mine, { overs: match.overs, target });
   const crease = creases.at(-1) ?? NOBODY;
+  const nothingYet = !saved && mine.length === 0;
+  const { batting = [], bowling = [] } = saved?.card ?? {};
+  const hasNames = batting.length + bowling.length > 0;
+  /**
+   * Names are asked for before the first ball, and then as players come on. Someone who joins later
+   * is asked too, if the match has names.
+   */
+  const [starting, setStarting] = useState(
+    () => !creases.some(isNamed) && (nothingYet || hasNames),
+  );
   // Balls that were refused never happened, so nobody changed ends.
   const handled = useRef<typeof refused>(null);
   const restore = useRef(() => {});
@@ -185,7 +203,30 @@ function Scoring({
 
   const over = now.end !== null || match.status === 'finished' || match.status === 'super-over';
   const squad = team === match.teams[0] ? squads : ([squads[1], squads[0]] as const);
-  const named = (name: string) => name || undefined;
+  const named = (name: string) => name.trim() || undefined;
+  const out = [
+    ...batting.filter((entry) => entry.out).map(({ name }) => name),
+    ...mine.flatMap(({ event }) => (event.type === 'ball' ? whoLeft(event) : [])),
+  ];
+  // Without a squad, whoever bowled before can be chosen again.
+  const bowled = [...bowling.map(({ name }) => name), ...creases.map((entry) => entry.bowler)];
+  const bowlers = squad[1].length > 0 ? squad[1] : bowled;
+  const next = nextToName(creases, squad[0], bowlers, out);
+  const change = (crease: Crease) => setCreases((old) => rename(old, crease));
+  /** The answer to a question. Any other question stays. */
+  const answer = (crease: Crease) => setCreases((old) => [...old.slice(0, -1), crease]);
+  const notBattingFirst = match.innings.length === 0 && waiting.length === 0 && (
+    <button
+      type="button"
+      className="pad-cancel"
+      onClick={() => {
+        setBattingFirst(null);
+        setCreases([NOBODY]);
+      }}
+    >
+      {team} are not batting first
+    </button>
+  );
 
   function tap(runs: number, out?: { howOut?: string; partner?: boolean }) {
     if (!team) return;
@@ -251,7 +292,12 @@ function Scoring({
           <button
             type="button"
             className="button"
-            onClick={() => send({ takeOver: true, event: { type: 'take-over' } })}
+            onClick={() => {
+              // Whoever was there when this page last scored may be out by now.
+              setCreases([NOBODY]);
+              setStarting(nothingYet || hasNames);
+              send({ takeOver: true, event: { type: 'take-over' } });
+            }}
           >
             Take over
           </button>
@@ -268,6 +314,29 @@ function Scoring({
               <h2>{situationText(match) ?? 'The innings is over'}</h2>
               <p>{whatNow(match)}</p>
             </section>
+          ) : starting ? (
+            <Openers
+              late={!nothingYet}
+              crease={crease}
+              batting={without(squad[0], out)}
+              bowling={squad[1]}
+              onChange={change}
+              onStart={() => setStarting(false)}
+              onSkip={() => {
+                answer(NOBODY);
+                setStarting(false);
+              }}
+            >
+              {notBattingFirst}
+            </Openers>
+          ) : next ? (
+            <NextPlayer
+              key={`${next.place}-${creases.length}`}
+              {...next}
+              typing={squad[next.place === 'bowler' ? 1 : 0].length === 0}
+              onName={(name) => answer({ ...crease, [next.place]: name })}
+              onSkip={() => answer({ ...crease, skipped: [...(crease.skipped ?? []), next.place] })}
+            />
           ) : (
             <>
               <section className="scoring-over" aria-label={`Over ${overNumber(now)}`}>
@@ -360,18 +429,7 @@ function Scoring({
                     </button>
                   ))}
                 </div>
-                {match.innings.length === 0 && waiting.length === 0 && (
-                  <button
-                    type="button"
-                    className="pad-cancel"
-                    onClick={() => {
-                      setBattingFirst(null);
-                      setCreases([NOBODY]);
-                    }}
-                  >
-                    {team} are not batting first
-                  </button>
-                )}
+                {notBattingFirst}
                 {!wicket && (
                   <button type="button" className="pad-wicket" onClick={() => setWicket(true)}>
                     Wicket
@@ -428,13 +486,8 @@ function Scoring({
               }}
             />
           )}
-          {!over && (
-            <Players
-              crease={crease}
-              batting={squad[0]}
-              bowling={squad[1]}
-              onChange={(next) => setCreases((old) => [...old.slice(0, -1), next])}
-            />
+          {!over && !starting && (
+            <Players crease={crease} batting={squad[0]} bowling={squad[1]} onChange={change} />
           )}
           {stream && (
             <a className="stream-link" href={stream.url} target="_blank" rel="noreferrer">
