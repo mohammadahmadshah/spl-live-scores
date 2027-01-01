@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import type { MatchResponse, StatsResponse, TablesResponse } from '../shared/api';
-import type { AdminMatch, AdminOverview, ScoringResponse, SourceView } from '../shared/updates';
+import type {
+  AdminMatch,
+  AdminOverview,
+  LeftOutResponse,
+  ScoringResponse,
+  SourceView,
+} from '../shared/updates';
 import { createApp } from './app';
 import { testContext, testDatabase } from './testing';
 
@@ -66,6 +72,7 @@ describe('signing in', () => {
     cookie = '';
     for (const [method, path] of [
       ['GET', '/api/admin'],
+      ['GET', '/api/admin/left-out'],
       ['POST', '/api/admin/teams'],
       ['PUT', '/api/admin/teams/1'],
       ['DELETE', '/api/admin/teams/1'],
@@ -141,6 +148,16 @@ test('saving a team that does not exist says so', async () => {
   });
 });
 
+test('deleting or releasing what does not exist says so', async () => {
+  for (const [method, path, body] of [
+    ['DELETE', '/api/admin/teams/99', undefined],
+    ['DELETE', '/api/admin/matches/99', undefined],
+    ['POST', '/api/admin/matches/99/actions', { type: 'release' }],
+  ] as const) {
+    expect((await call(method, path, body)).status, `${method} ${path}`).toBe(404);
+  }
+});
+
 describe('a match and its teams stay in one group', () => {
   const played = [total('Reds', 150, 4, 120), total('Blues', 90, 10, 80)];
   const groups = async () => {
@@ -172,8 +189,15 @@ describe('a match and its teams stay in one group', () => {
       (await call<TablesResponse>('GET', '/api/tables')).body.unconfirmed.map(({ id }) => id);
     expect(await waiting()).toEqual(['1']);
     const { DB } = env as { DB: ReturnType<typeof testDatabase> };
+    const leftOut = async () =>
+      (await call<LeftOutResponse>('GET', '/api/admin/left-out')).body.matches;
+    expect(await leftOut()).toEqual([]);
     DB.exec("UPDATE teams SET group_name = 'B' WHERE id = 1");
     expect(await waiting()).toEqual([]);
+    expect(await leftOut()).toEqual(['1']);
+    await call('PUT', '/api/admin/teams/1', { name: 'Crimsons', group: 'A', squad: [] });
+    expect(await leftOut()).toEqual([]);
+    expect(await waiting()).toEqual(['1']);
   });
 
   test('later stages do not hold a team in its group', async () => {

@@ -65,6 +65,8 @@ export type AdminAction =
   | { type: 'release' };
 
 export type AdminOverview = { sample: boolean; teams: TeamView[]; sources: SourceView[] };
+/** The ids of group matches that no table counts, because a team is in another group. */
+export type LeftOutResponse = { matches: string[] };
 export type AdminMatch = ScoringResponse & {
   fixture: FixtureInput;
   history: { number: number; change: Change; madeBy: string; madeAt: string }[];

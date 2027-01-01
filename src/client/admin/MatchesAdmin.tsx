@@ -2,8 +2,8 @@ import { useState } from 'react';
 import type { MatchesResponse } from '../../shared/api';
 import type { MatchView } from '../../shared/match';
 import { scoreText, situationText } from '../../shared/text';
-import { countedMatches, roundName } from '../../shared/tournament';
-import type { TeamView } from '../../shared/updates';
+import { roundName } from '../../shared/tournament';
+import type { LeftOutResponse, TeamView } from '../../shared/updates';
 import { request } from '../request';
 import { useApi } from '../useApi';
 import { FixtureForm } from './FixtureForm';
@@ -29,7 +29,9 @@ export function MatchesAdmin({ teams }: { teams: TeamView[] }) {
     }),
   });
   const [adding, setAdding] = useState(false);
-  const counted = countedMatches(teams, data?.matches ?? []);
+  // The server decides, because the teams on this page can be older than the matches.
+  const left = useApi<LeftOutResponse>('/api/admin/left-out', 30).data?.matches ?? [];
+  const isLeftOut = (match: MatchView) => left.includes(match.id);
   return (
     <>
       <div className="admin-heading">
@@ -61,15 +63,16 @@ export function MatchesAdmin({ teams }: { teams: TeamView[] }) {
       {!data && <p>{failed ? 'The matches could not be loaded.' : 'Loading'}</p>}
       {data && (
         <>
-          <MatchLinks
-            title="Left out of the table"
-            matches={data.matches.filter((match) => !counted.includes(match))}
-          >
+          <MatchLinks title="Left out of the table" matches={data.matches.filter(isLeftOut)}>
             These are group matches, but their teams are not both in that group. Put the teams in
             the right group, or delete the match.
           </MatchLinks>
           {SECTIONS.map(([title, belongs]) => (
-            <MatchLinks key={title} title={title} matches={counted.filter(belongs)} />
+            <MatchLinks
+              key={title}
+              title={title}
+              matches={data.matches.filter((match) => !isLeftOut(match) && belongs(match))}
+            />
           ))}
         </>
       )}

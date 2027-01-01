@@ -96,3 +96,15 @@ test('moving a team and adding its group match at the same moment cannot both wo
     await store.saveTeam(3, { ...golds, group: 'A' });
   }
 });
+
+test('moving a team and turning a later match into its group match cannot both work', async () => {
+  const fixture = { teamA: 1, teamB: 3, overs: 20, startsAt: null, streamA: null, streamB: null };
+  await store.saveTeam(null, { name: 'Golds', group: 'A', squad: [] });
+  const later = await store.saveFixture(null, { ...fixture, stage: 'super-8', group: '1' });
+  const done = await Promise.allSettled([
+    store.saveTeam(3, { name: 'Golds', group: 'B', squad: [] }),
+    store.saveFixture(Number(later.id), { ...fixture, stage: 'group', group: 'A' }),
+  ]);
+  expect(done.filter(({ status }) => status === 'fulfilled')).toHaveLength(1);
+  expect(await store.leftOut()).toEqual([]);
+});

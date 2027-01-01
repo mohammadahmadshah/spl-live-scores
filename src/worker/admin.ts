@@ -2,7 +2,13 @@ import { type Context, Hono } from 'hono';
 import { deleteCookie, getSignedCookie, setSignedCookie } from 'hono/cookie';
 import type { Change, TeamSide } from '../shared/history';
 import type { MatchView } from '../shared/match';
-import type { AdminAction, AdminMatch, AdminOverview, TotalInput } from '../shared/updates';
+import type {
+  AdminAction,
+  AdminMatch,
+  AdminOverview,
+  LeftOutResponse,
+  TotalInput,
+} from '../shared/updates';
 import { hash, newToken } from './access';
 import type { AppEnv } from './app';
 import { Conflict, Implausible, type Sender } from './entry';
@@ -146,6 +152,10 @@ export function adminRoutes() {
     return c.json({ ok: true });
   });
 
+  admin.get('/left-out', async (c) =>
+    c.json({ matches: await createStore(c.env.DB).leftOut() } satisfies LeftOutResponse),
+  );
+
   admin.get('/matches/:id', async (c) => {
     const store = createStore(c.env.DB);
     const id = matchId(c.req.param('id'));
@@ -175,6 +185,7 @@ export function adminRoutes() {
     const id = matchId(c.req.param('id'));
     const action = adminAction(await readJson(c.req.raw));
     if (action.type === 'release') {
+      if (!(await store.match(id))) throw new NotFound('Match not found');
       await store.setController(id, null);
       return c.json({ ok: true });
     }

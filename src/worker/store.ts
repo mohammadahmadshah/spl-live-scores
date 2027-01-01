@@ -159,6 +159,17 @@ export function createStore(db: Database) {
       return results.map(parse);
     },
 
+    /** Group matches with a team from another group, so no table counts them. */
+    async leftOut(): Promise<string[]> {
+      const { results } = await db
+        .prepare(
+          `SELECT m.id FROM matches m JOIN teams a ON a.id = m.team_a JOIN teams b ON b.id = m.team_b
+           WHERE m.stage = 'group' AND (a.group_name <> m.group_name OR b.group_name <> m.group_name)`,
+        )
+        .all<{ id: number }>();
+      return results.map(({ id }) => String(id));
+    },
+
     /** Finished matches in full, for the statistics. */
     async finishedMatches(): Promise<MatchView[]> {
       const { results } = await db
@@ -382,10 +393,12 @@ export function createStore(db: Database) {
     },
 
     async deleteMatch(id: number) {
-      await db.batch([
-        db.prepare('DELETE FROM changes WHERE match_id = ?').bind(id),
-        db.prepare('DELETE FROM matches WHERE id = ?').bind(id),
-      ]);
+      // Its changes go with it.
+      const found = await db
+        .prepare('DELETE FROM matches WHERE id = ? RETURNING id')
+        .bind(id)
+        .first();
+      if (!found) throw new NotFound('Match not found');
     },
 
     /** Returns the matches that show this team, so open pages can be told. */
@@ -428,7 +441,11 @@ export function createStore(db: Database) {
     },
 
     async deleteTeam(id: number) {
-      await db.prepare('DELETE FROM teams WHERE id = ?').bind(id).run();
+      const found = await db
+        .prepare('DELETE FROM teams WHERE id = ? RETURNING id')
+        .bind(id)
+        .first();
+      if (!found) throw new NotFound('Team not found');
     },
   };
 }
