@@ -34,7 +34,10 @@ export function FixtureForm({
   const find = (id: number) => teams.find((team) => team.id === id);
   const inGroups = stage === 'group';
   const opponents = teams.filter(
-    (team) => team.id !== teamA && (!inGroups || team.group === find(teamA)?.group),
+    (team) =>
+      team.id !== teamA &&
+      // Teams that cannot change stay visible, and the server says what is wrong with them.
+      (fixedTeams || !inGroups || team.group === find(teamA)?.group),
   );
 
   const save = () =>
@@ -59,7 +62,8 @@ export function FixtureForm({
               onChange={(event) => {
                 const next = event.target.value as Stage;
                 setStage(next);
-                if (next === 'group' && find(teamA)?.group !== find(teamB)?.group) setTeamB(0);
+                const apart = next === 'group' && find(teamA)?.group !== find(teamB)?.group;
+                if (apart && !fixedTeams) setTeamB(0);
               }}
             >
               <option value="group">Group stage</option>

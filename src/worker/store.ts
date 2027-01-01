@@ -100,6 +100,29 @@ export function createStore(db: Database) {
     return view;
   }
 
+  /** The table of a group only has room for matches between its own teams. */
+  async function checkGroup({ stage, group, teamA, teamB }: FixtureInput) {
+    if (stage !== 'group') return;
+    const { results } = await db
+      .prepare('SELECT id, name, group_name FROM teams WHERE id IN (?, ?)')
+      .bind(teamA, teamB)
+      .all<{ id: number; name: string; group_name: string }>();
+    const a = results.find((team) => team.id === teamA);
+    const b = results.find((team) => team.id === teamB);
+    // The database refuses teams that do not exist.
+    if (!a || !b) return;
+    if (a.group_name !== b.group_name) {
+      throw new HistoryError(
+        `${a.name} are in Group ${a.group_name} and ${b.name} are in Group ${b.group_name}, so this cannot be a group match.`,
+      );
+    }
+    if (a.group_name !== group) {
+      throw new HistoryError(
+        `${a.name} and ${b.name} are in Group ${a.group_name}, not Group ${group}.`,
+      );
+    }
+  }
+
   return {
     async isSample() {
       const row = await db
@@ -303,6 +326,7 @@ export function createStore(db: Database) {
     },
 
     async saveFixture(id: number | null, input: FixtureInput): Promise<MatchView> {
+      await checkGroup(input);
       const values = [
         input.stage,
         input.group,
@@ -360,6 +384,20 @@ export function createStore(db: Database) {
           .bind(...values)
           .run();
         return [];
+      }
+      const stuck = await db
+        .prepare(
+          `SELECT t.name, t.group_name AS "from" FROM teams t
+           JOIN matches m ON t.id IN (m.team_a, m.team_b)
+           WHERE t.id = ? AND t.group_name <> ? AND m.stage = 'group' AND m.group_name = t.group_name
+           LIMIT 1`,
+        )
+        .bind(id, group)
+        .first<{ name: string; from: string }>();
+      if (stuck) {
+        throw new HistoryError(
+          `${stuck.name} have a match in Group ${stuck.from}, so they cannot move to Group ${group}. To move them, delete their group matches first.`,
+        );
       }
       await db
         .prepare('UPDATE teams SET name = ?, group_name = ?, squad = ? WHERE id = ?')
