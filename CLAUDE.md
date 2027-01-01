@@ -6,14 +6,21 @@ Read `docs/brief.md` before starting any task.
 
 - **Start from `develop`, not `main`.** `main` can be far behind. Branch from the
   latest `develop` and open pull requests against `develop`.
-- Work from the open GitHub issues, one issue per branch and one pull request per
-  issue. Create an issue before starting work that has none.
+- Work from the open GitHub issues. Put small or related issues together in one pull
+  request, so they share one check. Create an issue before starting work that has
+  none.
 - Keep going through agreed issues without asking at every step. Stop when
   something needs the owner: a decision, access, or a question in the brief.
 - Before merging, have the `overseer` agent check the pull request once. Give it
-  the numbers, not your own summary. Fix what it proves is wrong and ask it again.
-  Put its verdict in the pull request. If you disagree with it, or it still fails
-  after three rounds, leave the pull request open for the owner.
+  the numbers, not your own summary. Ask for a full check only when the rules for
+  scoring, points or who may score change, or before the owner merges into `main`.
+- Fix what it proves is wrong, with a failing test or a browser script for each
+  point. Ask it again only if the fix changes those same rules, and once at most.
+  If it still fails, or you disagree, leave the pull request open for the owner. Put
+  its verdict in the pull request.
+- Usage is limited. Each reply reads the whole conversation again, so say when a
+  piece of work is done and a new session would be cheaper. Do not start other agents
+  unless the owner asks.
 - Merge into `develop` through a pull request once its checks and the overseer
   pass. Never push to it directly. Then close the issue, because GitHub only does
   that for `main`.
