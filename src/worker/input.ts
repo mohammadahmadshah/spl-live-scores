@@ -1,7 +1,14 @@
 /** Checks everything that comes in from outside. Nothing is saved without passing through here. */
 
 import { playerKey } from '../shared/players';
-import type { BallEvent, BattingEntry, BowlingEntry, Extra, InningsEvent } from '../shared/scoring';
+import type {
+  BallEvent,
+  BattingEntry,
+  BowlerFigures,
+  BowlingEntry,
+  Extra,
+  InningsEvent,
+} from '../shared/scoring';
 import { parseStream } from '../shared/streams';
 import { STAGES } from '../shared/tournament';
 import type {
@@ -104,7 +111,7 @@ const batting = (value: unknown): BattingEntry => {
   });
 };
 
-const bowling = (value: unknown): BowlingEntry => {
+const bowler = (value: unknown): BowlerFigures => {
   const fields = object(value, 'Bowler');
   return {
     name: text(fields.name, 'Bowler'),
@@ -112,6 +119,14 @@ const bowling = (value: unknown): BowlingEntry => {
     runs: whole(fields.runs, 'Runs conceded', 400),
     wickets: whole(fields.wickets, 'Wickets', 10),
   };
+};
+
+/** On a typed in card the overs may be unknown. */
+const bowling = (value: unknown): BowlingEntry => {
+  const fields = object(value, 'Bowler');
+  return fields.balls === null
+    ? { ...bowler({ ...fields, balls: 0 }), balls: null }
+    : bowler(fields);
 };
 
 export function inningsEvent(value: unknown): InningsEvent {
@@ -143,7 +158,7 @@ export function inningsEvent(value: unknown): InningsEvent {
         };
       }),
     ),
-    bowler: optional(fields.bowler, bowling),
+    bowler: optional(fields.bowler, bowler),
     correction: optional(fields.correction, (entry) => flag(entry, 'Correction')),
   });
 }

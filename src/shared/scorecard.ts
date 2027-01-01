@@ -80,7 +80,7 @@ export function scorecard(events: readonly InningsEvent[], rules: InningsRules):
     }
     if (event.bowler) {
       const entry = bowler(event.bowler);
-      if (isLegal(event)) entry.balls++;
+      if (isLegal(event)) entry.balls = add(entry.balls, 1);
       if (!bye) entry.runs += event.extra === 'no-ball' && !offBat ? 1 : ballRuns(event);
       if (event.wicket && event.howOut !== 'run out') entry.wickets++;
     }
@@ -144,7 +144,8 @@ export function scorecard(events: readonly InningsEvent[], rules: InningsRules):
   /** The bar moves on before showing the last ball, so the bowler's figures stop one ball short. */
   function finishOver({ key, at }: { key: string; at: InningsState }, event: SetEvent) {
     const entry = bowling.get(key);
-    if (!entry || entry.balls % BALLS_PER_OVER !== BALLS_PER_OVER - 1) return;
+    if (!entry || entry.balls === null || entry.balls % BALLS_PER_OVER !== BALLS_PER_OVER - 1)
+      return;
     const over = event.over && overFits(event.over, event) ? event.over : [];
     if (event.balls - over.filter(isLegal).length !== at.balls + 1) return;
     entry.balls++;
@@ -192,7 +193,8 @@ export function scorecard(events: readonly InningsEvent[], rules: InningsRules):
       // A batter who never faced a ball may not have been named.
       cards.batting.length <= Math.min(state.wickets + 2, 11) &&
       cards.batting.filter((entry) => entry.out).length === state.wickets &&
-      sum(cards.bowling.map((entry) => entry.balls)) === state.balls &&
+      cards.bowling.every((entry) => entry.balls !== null) &&
+      sum(cards.bowling.map((entry) => entry.balls ?? 0)) === state.balls &&
       batted <= state.runs);
   return { ...cards, complete, extras: complete ? state.runs - batted : null };
 }

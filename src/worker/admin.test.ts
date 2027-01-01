@@ -232,6 +232,43 @@ describe('entering a finished match', () => {
     expect(after?.find(({ team }) => team === 'Reds')).toMatchObject({ points: 0 });
   });
 
+  test('bowling figures without overs are kept as unknown', async () => {
+    const innings = [total('Blues', 142, 7, 120), total('Reds', 143, 7, 105)];
+    await act({ type: 'result', innings });
+    const send = (balls: unknown, complete: boolean) => {
+      const bowling = [{ name: 'Z. Quick', balls, runs: 25, wickets: 3 }];
+      const batting = Array.from({ length: 7 }, (_, i) => ({
+        name: `Batter ${i}`,
+        runs: 1,
+        balls: 1,
+        out: true,
+      }));
+      const event = { type: 'card', batting, bowling, complete };
+      const update = { requestId: crypto.randomUUID(), innings: 1, event };
+      return call('POST', '/api/matches/1/scores', update);
+    };
+    expect(await send(null, true)).toMatchObject({
+      status: 422,
+      body: { error: 'Z. Quick has no overs, so this card is not complete.' },
+    });
+    expect((await send('', false)).status).toBe(400);
+    expect((await send(null, false)).status).toBe(200);
+    const { body } = await call<StatsResponse>('GET', '/api/stats');
+    expect(body.stats.bowling).toMatchObject([
+      { player: 'Z. Quick', team: 'Reds', balls: null, economy: null, wickets: 3, runs: 25 },
+    ]);
+    // A score bar always shows the overs, so a reading without them is wrong.
+    const event = {
+      type: 'set',
+      runs: 142,
+      wickets: 7,
+      balls: 120,
+      bowler: { name: 'Z. Quick', balls: null, runs: 25, wickets: 3 },
+    };
+    const reading = { requestId: 'reading', innings: 1, event };
+    expect((await call('POST', '/api/matches/1/scores', reading)).status).toBe(400);
+  });
+
   test('numbers that cannot be a finished match are refused', async () => {
     const early = [total('Blues', 142, 7, 105), total('Reds', 143, 7, 105)];
     expect((await act({ type: 'result', innings: early })).status).toBe(422);

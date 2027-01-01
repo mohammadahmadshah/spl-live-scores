@@ -11,7 +11,7 @@ const bat = (name: string, runs: number, balls: number, out = true): BattingEntr
   sixes: null,
   out,
 });
-const bowl = (name: string, balls: number, runs: number, wickets: number): BowlingEntry => ({
+const bowl = (name: string, balls: number | null, runs: number, wickets: number): BowlingEntry => ({
   name,
   balls,
   runs,
@@ -88,6 +88,25 @@ test('bowlers belong to the side in the field', () => {
       fiveWickets: 1,
     },
   ]);
+});
+
+test('a match without overs counts its wickets and runs, and leaves the economy out', () => {
+  const unknown = match(total(120, 6, { bowling: [bowl('Z', null, 20, 3)] }), total(90, 5));
+  const known = match(total(120, 6, { bowling: [bowl('Z', 24, 30, 2)] }), total(90, 5));
+  for (const matches of [
+    [unknown, known],
+    [known, unknown],
+  ]) {
+    expect(playerStats(matches).bowling[0]).toMatchObject({
+      matches: 2,
+      balls: null,
+      economy: null,
+      runs: 50,
+      wickets: 5,
+      average: 10,
+      best: { wickets: 3, runs: 20 },
+    });
+  }
 });
 
 test('an incomplete card counts its runs but gives no average', () => {

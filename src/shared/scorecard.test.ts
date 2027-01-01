@@ -281,3 +281,21 @@ test('a typed in card replaces the rest and keeps its own word on being complete
   );
   expect(card).toMatchObject({ complete: true, extras: 2 });
 });
+
+test('balls after a card without overs leave those overs unknown', () => {
+  const card = scorecard(
+    [
+      { type: 'set', runs: 20, wickets: 1, balls: 12 },
+      {
+        type: 'card',
+        batting: [],
+        bowling: [{ name: 'Z. Quick', balls: null, runs: 20, wickets: 1 }],
+        complete: false,
+      },
+      { type: 'ball', runs: 4, batter: 'A. Opener', bowler: 'Z. Quick' },
+    ],
+    { overs: 20 },
+  );
+  expect(card.bowling).toEqual([{ name: 'Z. Quick', balls: null, runs: 24, wickets: 1 }]);
+  expect(card.complete).toBe(false);
+});

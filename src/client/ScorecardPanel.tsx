@@ -1,10 +1,13 @@
 import type { InningsView } from '../shared/match';
-import { type BattingEntry, formatOvers, runRate } from '../shared/scoring';
-import { scoreText } from '../shared/text';
+import { type BattingEntry, type BowlingEntry, runRate } from '../shared/scoring';
+import { oversText, scoreText } from '../shared/text';
 import { teamStyle } from './teams';
 
 const strikeRate = (runs: number, balls: number) =>
   balls === 0 ? '-' : ((runs / balls) * 100).toFixed(1);
+
+const economyText = ({ runs, balls }: BowlingEntry) =>
+  (balls === null ? null : runRate(runs, balls))?.toFixed(2) ?? '-';
 
 /** Nothing for a batter whose wicket may have been missed. */
 function battingText({ out, howOut }: BattingEntry, { card, end }: InningsView) {
@@ -82,10 +85,10 @@ export function ScorecardPanel({ innings, bowlers }: { innings: InningsView; bow
             {card.bowling.map((bowler) => (
               <tr key={bowler.name}>
                 <th scope="row">{bowler.name}</th>
-                <td>{formatOvers(bowler.balls).replace('.0', '')}</td>
+                <td>{oversText(bowler.balls)}</td>
                 <td>{bowler.runs}</td>
                 <td className="main-figure">{bowler.wickets}</td>
-                <td>{runRate(bowler.runs, bowler.balls)?.toFixed(2) ?? '-'}</td>
+                <td>{economyText(bowler)}</td>
               </tr>
             ))}
           </tbody>

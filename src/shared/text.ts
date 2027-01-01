@@ -9,6 +9,10 @@ const count = (value: number, noun: string) => `${value} ${noun}${value === 1 ? 
 export const scoreText = ({ runs, wickets }: { runs: number; wickets: number }) =>
   wickets === 10 ? `${runs} all out` : `${runs}/${wickets}`;
 
+/** A bowler's overs: "4", "3.2", or "-" when they are not known. */
+export const oversText = (balls: number | null) =>
+  balls === null ? '-' : formatOvers(balls).replace('.0', '');
+
 /** What goes in the ball strip: "4", "W", "2Wd", "1Lb". */
 export function ballText({ runs, extra, wicket }: BallEvent): string {
   const labels = { wide: 'Wd', 'no-ball': 'Nb', bye: 'B', 'leg-bye': 'Lb' };

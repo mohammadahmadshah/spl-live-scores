@@ -53,7 +53,7 @@ export function CardForm({
   const [bowlers, setBowlers] = useState<Bowler[]>(() => [
     ...(innings.card?.bowling ?? []).map((entry) => ({
       name: entry.name,
-      overs: formatOvers(entry.balls),
+      overs: entry.balls === null ? '' : formatOvers(entry.balls),
       runs: text(entry.runs),
       wickets: text(entry.wickets),
     })),
@@ -89,7 +89,7 @@ export function CardForm({
         .map(
           (row): BowlingEntry => ({
             name: row.name.trim(),
-            balls: parseOvers(row.overs || '0'),
+            balls: row.overs.trim() ? parseOvers(row.overs) : null,
             runs: count(row.runs),
             wickets: count(row.wickets),
           }),
@@ -197,6 +197,9 @@ export function CardForm({
           </tbody>
         </table>
       </div>
+      <p className="quiet">
+        Leave a bowler's overs empty if you do not know them, and untick the box below.
+      </p>
       <label className="check">
         <input
           type="checkbox"

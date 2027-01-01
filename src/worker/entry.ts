@@ -51,7 +51,6 @@ function checkCard(event: InningsEvent, now: InningsView | undefined) {
   const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
   const runs = sum(event.batting.map((entry) => entry.runs));
   const out = event.batting.filter((entry) => entry.out).length;
-  const balls = sum(event.bowling.map((entry) => entry.balls));
   if (runs > now.runs)
     throw new Implausible(`The batters have ${runs} runs, but the score is ${now.runs}.`);
   if (out > now.wickets)
@@ -60,6 +59,11 @@ function checkCard(event: InningsEvent, now: InningsView | undefined) {
   if (out < now.wickets) {
     throw new Implausible(`The score has ${now.wickets} wickets, but the card shows ${out} out.`);
   }
+  const unknown = event.bowling.find((entry) => entry.balls === null);
+  if (unknown) {
+    throw new Implausible(`${unknown.name} has no overs, so this card is not complete.`);
+  }
+  const balls = sum(event.bowling.map((entry) => entry.balls ?? 0));
   // The very last ball of an innings is sometimes not in the score.
   if (Math.abs(balls - now.balls) > 1) {
     throw new Implausible(

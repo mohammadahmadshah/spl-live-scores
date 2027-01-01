@@ -1,5 +1,6 @@
 import type { MatchView } from './match';
 import { playerKey } from './players';
+import { runRate } from './scoring';
 
 export type BattingStats = {
   player: string;
@@ -25,7 +26,8 @@ export type BowlingStats = {
   player: string;
   team: string;
   matches: number;
-  balls: number;
+  /** Null when the overs of one of his matches are not known. */
+  balls: number | null;
   runs: number;
   wickets: number;
   average: number | null;
@@ -128,7 +130,7 @@ export function playerStats(matches: readonly MatchView[]): PlayerStats {
         bowling.set(key, {
           ...old,
           matches: old.matches + 1,
-          balls: old.balls + entry.balls,
+          balls: plus(old.balls, entry.balls),
           runs: old.runs + entry.runs,
           wickets: old.wickets + entry.wickets,
           best: better ? { wickets: entry.wickets, runs: entry.runs } : old.best,
@@ -151,7 +153,7 @@ export function playerStats(matches: readonly MatchView[]): PlayerStats {
     bowling: [...bowling.values()].map((stats) => ({
       ...stats,
       average: stats.wickets === 0 ? null : stats.runs / stats.wickets,
-      economy: stats.balls === 0 ? null : (stats.runs * 6) / stats.balls,
+      economy: stats.balls === null ? null : runRate(stats.runs, stats.balls),
     })),
     matches: played.length,
     withCards,
