@@ -18,7 +18,10 @@ Read `docs/brief.md` before starting any task.
   pass. Never push to it directly. Then close the issue, because GitHub only does
   that for `main`.
 - A session starts with a report on these checks. If a part is missing, say so
-  before doing anything else.
+  before doing anything else. No report means the checks did not load, so say that
+  too.
+- In a Claude Code cloud session `gh pr` and `gh issue` are refused. Use
+  `gh api repos/mohammadahmadshah/spl-live-scores/...` instead.
 - Never push to `main` and never merge into it. Only the owner does.
 - Never put anything online, or change the online database, without the owner's
   explicit OK.
