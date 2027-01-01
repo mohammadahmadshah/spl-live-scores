@@ -104,6 +104,7 @@
 
 .source {
   padding: 12px 20px;
+  overflow-wrap: anywhere;
 }
 
 .admin summary {
@@ -138,6 +139,7 @@
   gap: 10px;
   padding: 14px;
   background: #fff6d8;
+  overflow-wrap: anywhere;
 }
 
 .history li {
@@ -147,6 +149,7 @@
   gap: 2px 16px;
   padding: 9px 0;
   border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
 }
 
 .new-link input {

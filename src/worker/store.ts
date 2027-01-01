@@ -11,7 +11,16 @@ export type Author = { sourceId: number | null; name: string };
 
 export type SourceKind = 'scorer' | 'reader';
 export type SourceStatus = 'requested' | 'active' | 'off';
-export type Source = { id: number; kind: SourceKind; name: string; status: SourceStatus };
+export type Source = {
+  id: number;
+  kind: SourceKind;
+  name: string;
+  status: SourceStatus;
+  code: string;
+};
+/** The code comes from the hash, so it cannot be used to get in. */
+const CODE = 'upper(substr(token_hash, 1, 4))';
+const SOURCE = `id, kind, name, status, ${CODE} AS code`;
 
 type MatchRow = {
   id: number;
@@ -307,7 +316,7 @@ export function createStore(db: Database) {
       const row = await db
         .prepare(
           `INSERT INTO sources (kind, name, token_hash, status, created_at)
-           VALUES (?, ?, ?, ?, ?) RETURNING id, kind, name, status`,
+           VALUES (?, ?, ?, ?, ?) RETURNING ${SOURCE}`,
         )
         .bind(kind, name, tokenHash, status, new Date().toISOString())
         .first<Source>();
@@ -317,7 +326,7 @@ export function createStore(db: Database) {
 
     async sourceByToken(tokenHash: string) {
       return db
-        .prepare('SELECT id, kind, name, status FROM sources WHERE token_hash = ?')
+        .prepare(`SELECT ${SOURCE} FROM sources WHERE token_hash = ?`)
         .bind(tokenHash)
         .first<Source>();
     },
@@ -331,18 +340,28 @@ export function createStore(db: Database) {
 
     async sources(): Promise<Source[]> {
       const { results } = await db
-        .prepare('SELECT id, kind, name, status FROM sources ORDER BY id DESC')
+        .prepare(`SELECT ${SOURCE} FROM sources ORDER BY id DESC`)
         .all<Source>();
       return results;
     },
 
-    /** Switching a source off also takes it off any match it was scoring. */
-    async setSourceStatus(id: number, status: SourceStatus) {
+    /**
+     * Switching a source off also takes it off any match it was scoring. A request that was never
+     * approved is deleted instead, so it cannot be mistaken for someone who was checked.
+     */
+    async setSourceStatus(id: number, code: string, status: SourceStatus) {
+      // A new request can get the number of a deleted one, so the code has to match too.
+      const found = `SELECT id FROM sources WHERE id = ? AND ${CODE} = ?`;
+      if (!(await db.prepare(found).bind(id, code).first())) {
+        throw new NotFound('This request or link no longer exists');
+      }
+      const off = [
+        `UPDATE matches SET controller = NULL WHERE controller = (${found})`,
+        `DELETE FROM sources WHERE id = (${found}) AND status = 'requested'`,
+      ].map((sql) => db.prepare(sql).bind(id, code));
       await db.batch([
-        db.prepare('UPDATE sources SET status = ? WHERE id = ?').bind(status, id),
-        ...(status === 'active'
-          ? []
-          : [db.prepare('UPDATE matches SET controller = NULL WHERE controller = ?').bind(id)]),
+        ...(status === 'off' ? off : []),
+        db.prepare(`UPDATE sources SET status = ? WHERE id = (${found})`).bind(status, id, code),
       ]);
     },
 

@@ -99,7 +99,12 @@ function Scorer({ token, onForget }: { token: string; onForget: () => void }) {
     </button>
   );
   if (problem?.status === 401) {
-    return <MessagePage title="This link does not work">{askAgain}</MessagePage>;
+    return (
+      <MessagePage title="You cannot score with this link">
+        <p>It is wrong or too old, or an admin did not approve your request.</p>
+        {askAgain}
+      </MessagePage>
+    );
   }
   if (!source) return <MessagePage title={problem?.message ?? 'Loading'} />;
   if (source.status === 'off') {
@@ -114,9 +119,10 @@ function Scorer({ token, onForget }: { token: string; onForget: () => void }) {
     return (
       <MessagePage title={`Thanks, ${source.name}`}>
         <p>
-          An admin will check with you on SPL before letting you in. Leave this page open, or come
-          back to it later.
+          Your code is <strong>{source.code}</strong>. An admin will ask you for it on SPL before
+          letting you in.
         </p>
+        <p>Leave this page open, or come back to it later.</p>
       </MessagePage>
     );
   }

@@ -22,6 +22,8 @@ export type SourceView = {
   kind: 'scorer' | 'reader';
   name: string;
   status: 'requested' | 'active' | 'off';
+  /** Tells people with the same name apart. Says nothing about the private link. */
+  code: string;
 };
 
 /** What the scoring page and the admin need to know about a match. */

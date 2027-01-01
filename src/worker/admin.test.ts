@@ -358,7 +358,8 @@ test('asking to score, being let in, and being switched off', async () => {
   const overview = await call<AdminOverview>('GET', '/api/admin');
   expect(overview.body.sources).toEqual([asked.source]);
   expect(JSON.stringify(overview.body)).not.toContain(asked.token);
-  await call('PUT', `/api/admin/sources/${asked.source.id}`, { status: 'active' });
+  const { code } = asked.source;
+  await call('PUT', `/api/admin/sources/${asked.source.id}`, { status: 'active', code });
   cookie = '';
   expect(await me()).toBe('active');
   expect((await tap()).status).toBe(200);
@@ -369,7 +370,10 @@ test('asking to score, being let in, and being switched off', async () => {
   });
 
   cookie = admin;
-  await call('PUT', `/api/admin/sources/${asked.source.id}`, { status: 'off' });
+  await call('PUT', `/api/admin/sources/${asked.source.id}`, { status: 'off', code });
+  // Someone who was approved stays in the list, so they can be switched on again.
+  const { body: after } = await call<AdminOverview>('GET', '/api/admin');
+  expect(after.sources).toMatchObject([{ code, status: 'off' }]);
   expect((await call<AdminMatch>('GET', '/api/admin/matches/1')).body.scoredBy).toBeNull();
   cookie = '';
   expect((await tap()).status).toBe(401);
@@ -381,9 +385,51 @@ test('asking to score takes an SPL username, never an email address', async () =
   expect((await ask()).body.error).toBe('SPL username is missing.');
   expect(await ask('sam@example.com')).toMatchObject({
     status: 400,
-    body: { error: 'That is an email address. Enter your SPL username instead.' },
+    body: { error: 'That is an email address. Enter an SPL username instead.' },
   });
-  expect((await ask('@sam_99')).status).toBe(200);
+  expect((await ask('sam @example.com')).status).toBe(400);
+  expect((await ask('sam@example .com')).status).toBe(400);
+  for (const name of ['@sam_99', '@sam.99']) expect((await ask(name)).status).toBe(200);
+});
+
+test('the admin cannot add a scorer by email address either', async () => {
+  const add = (name: string) => call('POST', '/api/admin/sources', { kind: 'scorer', name });
+  expect((await add('sam@example.com')).body.error).toContain('That is an email address');
+  expect((await add('sam')).status).toBe(200);
+});
+
+test('requests with the same name have different codes, for the person and for the admin', async () => {
+  const admin = cookie;
+  cookie = '';
+  type Asked = { source: SourceView; token: string };
+  const ask = async () => (await call<Asked>('POST', '/api/scorers', { name: 'Sam' })).body;
+  const [one, two] = [await ask(), await ask()];
+  expect(one.source.code).toMatch(/^[0-9A-F]{4}$/);
+  expect(one.source.code).not.toBe(two.source.code);
+  const link = { Authorization: `Bearer ${one.token}` };
+  expect((await call<SourceView>('GET', '/api/me', undefined, link)).body).toEqual(one.source);
+  cookie = admin;
+  const { sources } = (await call<AdminOverview>('GET', '/api/admin')).body;
+  expect(sources).toEqual([two.source, one.source]);
+});
+
+test('a declined request is gone, so it cannot be switched on later', async () => {
+  type Asked = { source: SourceView; token: string };
+  const { body } = await call<Asked>('POST', '/api/scorers', { name: 'Sam' });
+  const { id, code } = body.source;
+  const set = (status: string) => call('PUT', `/api/admin/sources/${id}`, { status, code });
+  expect((await set('off')).status).toBe(200);
+  expect((await call<AdminOverview>('GET', '/api/admin')).body.sources).toEqual([]);
+  expect((await set('active')).status).toBe(404);
+  const link = { Authorization: `Bearer ${body.token}` };
+  expect((await call('GET', '/api/me', undefined, link)).status).toBe(401);
+  // The next request can get the same number. An old page must not let that person in.
+  const { body: next } = await call<Asked>('POST', '/api/scorers', { name: 'Alex' });
+  expect(next.source.id).toBe(id);
+  expect((await set('active')).status).toBe(404);
+  expect((await set('off')).status).toBe(404);
+  const { body: after } = await call<AdminOverview>('GET', '/api/admin');
+  expect(after.sources).toMatchObject([{ name: 'Alex', status: 'requested' }]);
 });
 
 test("the admin's correction holds until the match is released", async () => {

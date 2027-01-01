@@ -37,7 +37,7 @@ afterEach(() => {
 
 async function source(kind: SourceKind, name: string) {
   const token = newToken();
-  const { id } = await store.addSource(kind, name, await hash(token), 'active');
+  const { id, code } = await store.addSource(kind, name, await hash(token), 'active');
   const send = async (event: ScoreUpdate['event'], more: object = {}, match = 1) => {
     const response = await app.request(
       `/api/matches/${match}/scores`,
@@ -52,7 +52,7 @@ async function source(kind: SourceKind, name: string) {
     const body = (await response.json()) as MatchResponse & { error?: string };
     return { status: response.status, ...body };
   };
-  return { id, send };
+  return { id, code, send };
 }
 const set = (runs: number, wickets: number, balls: number, more = {}): InningsEvent => ({
   type: 'set',
@@ -73,15 +73,15 @@ describe('access', () => {
       );
     expect((await post()).status).toBe(401);
     expect((await post({ Authorization: `Bearer ${newToken()}` })).status).toBe(401);
-    const { id, send } = await source('scorer', 'Sam');
+    const { id, code, send } = await source('scorer', 'Sam');
     expect((await send({ type: 'ball', runs: 1 })).status).toBe(200);
-    await store.setSourceStatus(id, 'off');
+    await store.setSourceStatus(id, code, 'off');
     expect((await send({ type: 'ball', runs: 1 })).status).toBe(401);
   });
 
   test('a waiting scorer cannot score yet', async () => {
-    const { id, send } = await source('scorer', 'Sam');
-    await store.setSourceStatus(id, 'requested');
+    const { id, code, send } = await source('scorer', 'Sam');
+    await store.setSourceStatus(id, code, 'requested');
     expect((await send({ type: 'ball', runs: 1 })).status).toBe(401);
   });
 });
