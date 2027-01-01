@@ -262,3 +262,8 @@
 .scoring .stream-link {
   padding-inline: 20px;
 }
+
+/* Inside a page the notice lines up with the text around it. */
+.message .notice {
+  padding-inline: 20px;
+}

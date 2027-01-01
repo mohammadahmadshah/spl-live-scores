@@ -76,7 +76,12 @@ export function createApp() {
   app.get('/api/me', async (c) => {
     const store = createStore(c.env.DB);
     const source = await sourceOf(store, c.req.header('Authorization'));
-    return source ? c.json(source satisfies SourceView) : c.json({ error: 'Unknown link' }, 401);
+    if (!source) return c.json({ error: 'Unknown link' }, 401);
+    const admin = source.kind !== 'reader' && (await adminOf(c));
+    return c.json({
+      ...source,
+      ...(admin && { name: admin.name, status: 'active' as const }),
+    } satisfies SourceView);
   });
 
   /** The admin, also in a browser that holds a scorer's link, or an active scorer or reader. */

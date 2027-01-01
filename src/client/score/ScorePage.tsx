@@ -130,6 +130,12 @@ function Scoring({
   if (closed && (!admin || !team)) {
     return (
       <MessagePage title={match.teams.join(' v ')}>
+        {sample && <SampleNotice />}
+        {match.innings.map((entry) => (
+          <p key={entry.team}>
+            {entry.team} <strong>{scoreText(entry)}</strong> in {formatOvers(entry.balls)} overs
+          </p>
+        ))}
         <p>{situationText(match)}</p>
         <p>{admin ? whatNow(match) : closed}</p>
         <a href="/score">Matches</a>
@@ -139,6 +145,7 @@ function Scoring({
   if (!team) {
     return (
       <MessagePage title={match.teams.join(' v ')}>
+        {sample && <SampleNotice />}
         <p>Who is batting first?</p>
         <div className="buttons">
           {match.teams.map((name) => (

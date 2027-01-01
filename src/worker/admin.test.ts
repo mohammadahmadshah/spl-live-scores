@@ -391,11 +391,15 @@ test('an admin with a scorer link in the same browser still counts as the admin'
     call('POST', '/api/matches/1/scores', { requestId: crypto.randomUUID(), event }, link);
   const isAdmin = async () =>
     (await call<ScoringResponse>('GET', '/api/scoring/1', undefined, link)).body.admin;
+  const name = async () => (await call<SourceView>('GET', '/api/me', undefined, link)).body.name;
   const admin = cookie;
   cookie = '';
+  expect(await name()).toBe('Sam');
   expect(await isAdmin()).toBe(false);
   expect((await fix()).status).toBe(409);
   cookie = admin;
+  // The name that the score is saved under.
+  expect(await name()).toBe('Admin');
   expect(await isAdmin()).toBe(true);
   expect((await fix()).status).toBe(200);
 });
