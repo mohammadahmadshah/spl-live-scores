@@ -178,11 +178,18 @@ export function adminRoutes() {
     ]);
     if (!match || !fixture) throw new NotFound('Match not found');
     const squad = (team: number) => teams.find((entry) => entry.id === team)?.squad ?? [];
+    const strays = teams.filter(
+      ({ id, group }) =>
+        fixture.stage === 'group' &&
+        [fixture.teamA, fixture.teamB].includes(id) &&
+        group !== fixture.group,
+    );
     return c.json({
       sample,
       admin: true,
       match,
       fixture,
+      strays: strays.map(({ name, group }) => ({ name, group })),
       scoredBy: scoredBy && { name: scoredBy.name, you: scoredBy.id === 0 },
       squads: [squad(fixture.teamA), squad(fixture.teamB)],
       history,

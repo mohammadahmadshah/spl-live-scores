@@ -677,7 +677,7 @@ a {
 
 .filters {
   display: grid;
-  grid-template-columns: 1fr 2fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
   gap: 12px;
   padding: 0 var(--gutter);
 }
@@ -800,7 +800,7 @@ a {
 
 .side {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
@@ -820,6 +820,7 @@ a {
   display: inline-flex;
   align-items: center;
   gap: 9px;
+  overflow-wrap: anywhere;
 }
 
 .team-name::before {

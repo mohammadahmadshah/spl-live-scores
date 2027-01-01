@@ -31,6 +31,19 @@ test('live, upcoming by time, and the newest results first', () => {
   expect(ids(finished)).toEqual(['6', '1']);
 });
 
+test('the result with the newest score is first, whatever its place in the fixtures', () => {
+  const { finished } = sortMatches(
+    [
+      match('1', { noResult: true, updatedAt: '2027-01-02T18:00:00Z' }),
+      match('2', { noResult: true, updatedAt: '2027-01-01T18:00:00Z' }),
+      match('3', { noResult: true }),
+      match('4', { noResult: true, updatedAt: '2027-01-03T18:00:00Z' }),
+    ],
+    all,
+  );
+  expect(ids(finished)).toEqual(['4', '1', '2', '3']);
+});
+
 test('a finished match stays in the list to score until an admin has decided it', () => {
   const innings = (second: number): MatchRecord['innings'] => [
     { team: 'Reds', events: [{ type: 'set', runs: 150, wickets: 4, balls: 120 }] },

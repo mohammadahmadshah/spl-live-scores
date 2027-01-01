@@ -26,7 +26,10 @@ export function sortMatches(matches: readonly MatchView[], { group, team }: Filt
     upcoming: shown
       .filter((match) => match.status === 'upcoming')
       .sort((a, b) => (a.startsAt ?? '9999').localeCompare(b.startsAt ?? '9999')),
-    finished: shown.filter((match) => match.status === 'finished').toReversed(),
+    finished: shown
+      .filter((match) => match.status === 'finished')
+      .toReversed()
+      .sort((a, b) => (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '')),
   };
 }
 

@@ -30,8 +30,8 @@ export function MatchesAdmin({ teams }: { teams: TeamView[] }) {
   });
   const [adding, setAdding] = useState(false);
   // The server decides, because the teams on this page can be older than the matches.
-  const left = useApi<LeftOutResponse>('/api/admin/left-out', 30).data?.matches ?? [];
-  const isLeftOut = (match: MatchView) => left.includes(match.id);
+  const left = useApi<LeftOutResponse>('/api/admin/left-out', 30);
+  const isLeftOut = (match: MatchView) => left.data?.matches.includes(match.id) ?? false;
   return (
     <>
       <div className="admin-heading">
@@ -63,6 +63,9 @@ export function MatchesAdmin({ teams }: { teams: TeamView[] }) {
       {!data && <p>{failed ? 'The matches could not be loaded.' : 'Loading'}</p>}
       {data && (
         <>
+          {left.failed && (
+            <p>Could not check whether the table leaves any of these matches out. Trying again.</p>
+          )}
           <MatchLinks title="Left out of the table" matches={data.matches.filter(isLeftOut)}>
             These are group matches, but their teams are not both in that group. Put the teams in
             the right group, or delete the match.
