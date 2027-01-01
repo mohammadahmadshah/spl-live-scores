@@ -23,6 +23,10 @@ export function ScorersAdmin({ sources, onChange }: Props) {
       {waiting.length > 0 && (
         <section>
           <h2>Asking to score</h2>
+          <p>
+            They typed these names themselves, and could have typed someone else's. Ask each person
+            on SPL before you approve them.
+          </p>
           <List sources={waiting} onChange={onChange} />
         </section>
       )}
@@ -113,6 +117,9 @@ function List({ sources, onChange }: Props) {
             <span>
               <strong>{source.name}</strong>
               {source.kind === 'reader' && <span className="quiet"> Stream reader</span>}
+              {source.status === 'requested' && (
+                <span className="quiet"> SPL username, not checked</span>
+              )}
             </span>
             <span className="buttons">
               {source.status !== 'active' && (

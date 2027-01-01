@@ -44,8 +44,8 @@ function AskToScore({ onAsked }: { onAsked: (token: string) => void }) {
   return (
     <MessagePage title="Score a match">
       <p>
-        Watch a match and tap the runs as they happen. No account needed. Say who you are, and an
-        admin will let you in.
+        Watch a match and tap the runs as they happen. You need no account on this site. An admin
+        checks with you on SPL before letting you in.
       </p>
       <Form
         submit="Ask to score"
@@ -54,12 +54,15 @@ function AskToScore({ onAsked }: { onAsked: (token: string) => void }) {
           onAsked(token);
         }}
       >
-        <Field label="Your name" hint="Use the name the league knows you by.">
+        <Field label="Your SPL username" hint="The one you use on splgaming.com. Not your email.">
           {(field) => (
             <input
               id={field}
               required
               maxLength={40}
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
               value={name}
               onChange={(event) => setName(event.target.value)}
             />
@@ -110,7 +113,10 @@ function Scorer({ token, onForget }: { token: string; onForget: () => void }) {
   if (waiting) {
     return (
       <MessagePage title={`Thanks, ${source.name}`}>
-        <p>An admin has to let you in. Leave this page open, or come back to it later.</p>
+        <p>
+          An admin will check with you on SPL before letting you in. Leave this page open, or come
+          back to it later.
+        </p>
       </MessagePage>
     );
   }
