@@ -100,6 +100,10 @@ export function createStore(db: Database) {
     return view;
   }
 
+  async function setController(id: number, sourceId: number | null) {
+    await db.prepare('UPDATE matches SET controller = ? WHERE id = ?').bind(sourceId, id).run();
+  }
+
   /** The table of a group only has room for matches between its own teams. */
   async function checkGroup({ stage, group, teamA, teamB }: FixtureInput) {
     if (stage !== 'group') return;
@@ -196,7 +200,7 @@ export function createStore(db: Database) {
     /**
      * Adds to a match's history and returns the new view. `decide` sees the match as it is now and
      * returns the changes to make, or throws to refuse. No changes means the score was checked and is
-     * still right.
+     * still right, or that someone only takes control.
      */
     async change(
       id: number,
@@ -219,6 +223,10 @@ export function createStore(db: Database) {
         if (requestId && results.some((entry) => entry.request_id === requestId)) return now.view;
 
         const added = decide({ ...now, controller: row.controller });
+        if (added.length === 0 && takeControl) {
+          await setController(id, author.sourceId ?? ADMIN);
+          return now.view;
+        }
         if (added.length === 0) {
           const checkedAt = new Date().toISOString();
           await db
@@ -278,9 +286,7 @@ export function createStore(db: Database) {
         .first<{ id: number; name: string }>();
     },
 
-    async setController(id: number, sourceId: number | null) {
-      await db.prepare('UPDATE matches SET controller = ? WHERE id = ?').bind(sourceId, id).run();
-    },
+    setController,
 
     async addSource(kind: SourceKind, name: string, tokenHash: string, status: SourceStatus) {
       const row = await db

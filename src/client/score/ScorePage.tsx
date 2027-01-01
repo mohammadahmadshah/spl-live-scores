@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { afterBall, type Crease } from '../../shared/crease';
-import { type MatchView, overNumber } from '../../shared/match';
+import { closedBecause, type MatchView, overNumber } from '../../shared/match';
 import {
   BALLS_PER_OVER,
   type BallEvent,
@@ -52,6 +52,19 @@ function saveCreases(id: string, second: boolean, team: string | null, creases: 
   }
 }
 
+/** What to do about a match that is over. A scorer only sees this while the score is still open. */
+function whatNow(match: MatchView): string {
+  if (match.confirmed) return 'To change it, open the result again in the admin area.';
+  if (match.noResult) return 'To change it, take back the no result in the admin area.';
+  if (match.status === 'super-over') return 'An admin adds the winner of the super over.';
+  if (match.result && 'bySuperOver' in match.result) {
+    return 'Changing the score removes the winner of the super over.';
+  }
+  return match.enteredAfter
+    ? 'Set the score if this is not right. An admin confirms the result.'
+    : 'Undo the last ball if this is not right. An admin confirms the result.';
+}
+
 const withoutLast = (creases: Crease[]) => (creases.length > 1 ? creases.slice(0, -1) : creases);
 
 export function ScorePage({ id, token }: { id: string; token: string | undefined }) {
@@ -73,15 +86,24 @@ export function ScorePage({ id, token }: { id: string; token: string | undefined
   }
   if (!data) return <MessagePage title="Loading the match" />;
   // A new innings starts with nobody at the crease.
-  return <Scoring key={String(isSecondInnings(data.match))} data={data} scoring={scoring} />;
+  return (
+    <Scoring
+      key={String(isSecondInnings(data.match))}
+      data={data}
+      scoring={scoring}
+      admin={!token}
+    />
+  );
 }
 
 function Scoring({
   data: { sample, match, scoredBy, squads },
   scoring: { refused, waiting, offline, send },
+  admin,
 }: {
   data: ScoringResponse;
   scoring: ReturnType<typeof useScoring>;
+  admin: boolean;
 }) {
   // Balls that have not arrived yet already say who is batting.
   const [battingFirst, setBattingFirst] = useState(waiting[0]?.team ?? null);
@@ -111,6 +133,7 @@ function Scoring({
     [match.id, isSecond, team, creases],
   );
   const someoneElse = scoredBy && !scoredBy.you ? scoredBy.name : null;
+  const closed = closedBecause(match);
   const innings = isSecond ? 2 : 1;
 
   if (!team) {
@@ -197,27 +220,18 @@ function Scoring({
           {refused.message}
         </p>
       )}
-      {someoneElse ? (
+      {closed && !admin ? (
+        <section className="panel">
+          <h2>{situationText(match)}</h2>
+          <p>{closed}</p>
+        </section>
+      ) : someoneElse ? (
         <section className="panel">
           <p>{someoneElse} is scoring this match.</p>
           <button
             type="button"
             className="button"
-            onClick={() => {
-              setCreases((old) => [...old, crease]);
-              send({
-                innings,
-                team,
-                takeOver: true,
-                event: {
-                  type: 'set',
-                  runs: now.runs,
-                  wickets: now.wickets,
-                  balls: now.balls,
-                  over: now.thisOver,
-                },
-              });
-            }}
+            onClick={() => send({ takeOver: true, event: { type: 'take-over' } })}
           >
             Take over
           </button>
@@ -232,13 +246,7 @@ function Scoring({
           {over ? (
             <section className="panel">
               <h2>{situationText(match) ?? 'The innings is over'}</h2>
-              <p>
-                {match.status === 'super-over'
-                  ? 'An admin adds the winner of the super over.'
-                  : match.confirmed
-                    ? 'An admin has confirmed this result.'
-                    : 'Undo the last ball if this is not right. An admin confirms the result.'}
-              </p>
+              <p>{whatNow(match)}</p>
             </section>
           ) : (
             <>

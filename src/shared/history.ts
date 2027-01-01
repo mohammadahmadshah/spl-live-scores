@@ -30,6 +30,8 @@ export function replay(fixture: Fixture, changes: readonly Change[]): MatchRecor
   type Scored = Extract<Change, { type: 'event' }>;
   let events: Scored[] = [];
   let enteredAfter = false;
+  /** How many of the events were typed in as final scores. */
+  let typedIn = 0;
   let superOverWinner: TeamSide | null = null;
   let noResult = false;
   let confirmed = false;
@@ -41,11 +43,13 @@ export function replay(fixture: Fixture, changes: readonly Change[]): MatchRecor
     if (change.type === 'event') events.push(change);
     else if (change.type === 'undo') {
       if (!events.pop()) throw new HistoryError('There is nothing to undo.');
+      typedIn = Math.min(typedIn, events.length);
     } else if (change.type === 'result') {
       enteredAfter = true;
       events = change.innings.flatMap(({ team, events: list }, i) =>
         list.map((event) => ({ type: 'event', innings: i === 0 ? 1 : 2, team, event }) as const),
       );
+      typedIn = events.length;
     } else if (change.type === 'super-over') superOverWinner = change.winner;
     else if (change.type === 'no-result') noResult = change.value;
     else confirmed = change.value;
@@ -71,5 +75,6 @@ export function replay(fixture: Fixture, changes: readonly Change[]): MatchRecor
     noResult,
     confirmed,
     enteredAfter,
+    endsTypedIn: typedIn > 0 && typedIn === events.length,
   };
 }

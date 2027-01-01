@@ -1,4 +1,4 @@
-import type { MatchView } from '../shared/match';
+import { closedBecause, type MatchView } from '../shared/match';
 import { roundFilter } from '../shared/tournament';
 
 export type Filters = { group: string; team: string };
@@ -30,8 +30,8 @@ export function sortMatches(matches: readonly MatchView[], { group, team }: Filt
   };
 }
 
-/** What a scorer can still change. Confirming a result closes its score. */
+/** What a scorer can still change. */
 export function matchesToScore(matches: readonly MatchView[]) {
-  const open = matches.filter((match) => !match.confirmed);
+  const open = matches.filter((match) => !closedBecause(match));
   return sortMatches(open, { group: '', team: '' });
 }

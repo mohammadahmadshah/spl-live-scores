@@ -134,7 +134,7 @@ export function withWaiting(
   rules: { overs: number; target?: number },
 ): InningsState {
   return waiting.reduce<InningsState>((state, { event }) => {
-    if (event.type === 'undo') return state;
+    if (event.type === 'undo' || event.type === 'take-over') return state;
     try {
       return applyEvent(state, event as InningsEvent, rules);
     } catch {

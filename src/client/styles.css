@@ -784,7 +784,7 @@ a {
   background: #f6f8fb;
 }
 
-.match-list a.finished {
+.match-list a.stacked {
   flex-direction: column;
   align-items: stretch;
   gap: 3px;

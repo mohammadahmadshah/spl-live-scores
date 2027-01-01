@@ -1,6 +1,6 @@
 /** The one way a score gets in, whoever sends it. */
 import type { Change, TeamSide } from '../shared/history';
-import type { InningsView, MatchView } from '../shared/match';
+import { closedBecause, type InningsView, type MatchView } from '../shared/match';
 import {
   DISMISSALS,
   formatOvers,
@@ -93,11 +93,14 @@ const sideOf = (view: MatchView, team: string): TeamSide => {
 
 const other = (side: TeamSide): TeamSide => (side === 'a' ? 'b' : 'a');
 
-function decide(update: ScoreUpdate, sender: Sender, { view, controller }: Current): Change[] {
+function decide(
+  update: ScoreUpdate,
+  sender: Sender,
+  { record, view, controller }: Current,
+): Change[] {
   const { event } = update;
-  if (view.confirmed && sender.role !== 'admin') {
-    throw new Conflict('The result is confirmed, so the score is closed.');
-  }
+  const closed = closedBecause(view);
+  if (closed && sender.role !== 'admin') throw new Conflict(closed);
   if (sender.role === 'reader' && controller !== null) {
     throw new Conflict('A person is scoring this match.');
   }
@@ -105,8 +108,17 @@ function decide(update: ScoreUpdate, sender: Sender, { view, controller }: Curre
   if (sender.role !== 'reader' && controller !== null && controller !== mine && !update.takeOver) {
     throw new Conflict('Someone else is scoring this match.');
   }
+  if (event.type === 'take-over') {
+    if (sender.role === 'reader') throw new Conflict('A reader cannot take over.');
+    return [];
+  }
   if (event.type === 'undo') {
     if (sender.role === 'reader') throw new Conflict('A reader cannot undo.');
+    if (record.endsTypedIn) {
+      throw new Implausible(
+        'The final scores were typed in, so there is no last ball to take back. Set the score instead.',
+      );
+    }
     return [{ type: 'undo' }];
   }
 
