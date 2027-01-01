@@ -11,7 +11,7 @@ import { hash, newToken, senderOf, sourceOf } from './access';
 import { adminOf, adminRoutes } from './admin';
 import type { Database } from './db';
 import { Conflict, enterScore, Implausible, type Sender } from './entry';
-import { InputError, object, scoreUpdate, text } from './input';
+import { InputError, object, scoreUpdate, username } from './input';
 import { joinRoom, publish } from './live';
 import { withPreview } from './preview';
 import { matchId, readJson, roomsOf, visitor } from './request';
@@ -126,7 +126,7 @@ export function createApp() {
     const { success } = await c.env.ATTEMPTS.limit({ key: `scorer ${visitor(c)}` });
     if (!success) return c.json({ error: 'Too many tries. Wait a minute.' }, 429);
     const store = createStore(c.env.DB);
-    const name = text(object(await readJson(c.req.raw), 'Request').name, 'Name');
+    const name = username(object(await readJson(c.req.raw), 'Request').name);
     if ((await store.waitingScorers()) >= MOST_WAITING) {
       return c.json({ error: 'Too many people are waiting. Try again later.' }, 429);
     }

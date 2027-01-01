@@ -51,6 +51,14 @@ export function text(value: unknown, name: string, most = 40): string {
   return clean;
 }
 
+/** Scorers and the admin see this name, so it must not be an email address. */
+export function username(value: unknown): string {
+  const name = text(value, 'SPL username');
+  return /\S@\S+\.\S/.test(name)
+    ? fail('That is an email address. Enter your SPL username instead.')
+    : name;
+}
+
 export const oneOf = <T extends string>(value: unknown, name: string, choices: readonly T[]): T =>
   choices.find((choice) => choice === value) ?? fail(`${name} must be ${choices.join(' or ')}.`);
 

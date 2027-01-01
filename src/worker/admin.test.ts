@@ -306,6 +306,17 @@ test('asking to score, being let in, and being switched off', async () => {
   expect((await tap()).status).toBe(401);
 });
 
+test('asking to score takes an SPL username, never an email address', async () => {
+  cookie = '';
+  const ask = (name?: string) => call('POST', '/api/scorers', { name });
+  expect((await ask()).body.error).toBe('SPL username is missing.');
+  expect(await ask('sam@example.com')).toMatchObject({
+    status: 400,
+    body: { error: 'That is an email address. Enter your SPL username instead.' },
+  });
+  expect((await ask('@sam_99')).status).toBe(200);
+});
+
 test("the admin's correction holds until the match is released", async () => {
   type Added = { token: string };
   const { body } = await call<Added>('POST', '/api/admin/sources', {
