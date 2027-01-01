@@ -5,7 +5,7 @@ import { MatchError, unconfirmed } from '../shared/match';
 import { ScoringError } from '../shared/scoring';
 import { hasFigures, playerStats } from '../shared/stats';
 import { shareText } from '../shared/text';
-import { tournament } from '../shared/tournament';
+import { countedMatches, tournament } from '../shared/tournament';
 import type { ScoringResponse, SourceView } from '../shared/updates';
 import { hash, newToken, senderOf, sourceOf } from './access';
 import { adminOf, adminRoutes } from './admin';
@@ -58,7 +58,7 @@ export function createApp() {
     return c.json({
       sample,
       ...tournament(teams, matches),
-      unconfirmed: unconfirmed(matches),
+      unconfirmed: unconfirmed(countedMatches(teams, matches)),
     } satisfies TablesResponse);
   });
 

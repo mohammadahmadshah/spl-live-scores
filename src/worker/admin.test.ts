@@ -158,6 +158,16 @@ describe('a match and its teams stay in one group', () => {
     expect((await call('PUT', '/api/admin/teams/1', renamed)).status).toBe(200);
   });
 
+  test('a stray match from before these checks is not named as included', async () => {
+    await act({ type: 'result', innings: played });
+    const waiting = async () =>
+      (await call<TablesResponse>('GET', '/api/tables')).body.unconfirmed.map(({ id }) => id);
+    expect(await waiting()).toEqual(['1']);
+    const { DB } = env as { DB: ReturnType<typeof testDatabase> };
+    DB.exec("UPDATE teams SET group_name = 'B' WHERE id = 1");
+    expect(await waiting()).toEqual([]);
+  });
+
   test('later stages do not hold a team in its group', async () => {
     const later = { ...fixture, stage: 'super-8', group: '1' };
     expect((await call('PUT', '/api/admin/matches/1', later)).status).toBe(200);

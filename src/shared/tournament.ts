@@ -38,9 +38,7 @@ export type Tie = {
 };
 
 function table(round: Round, teams: string[], matches: readonly MatchView[]): Table {
-  // A match with a team from elsewhere cannot count here, and must not take every table down.
-  const own = matches.filter((match) => match.teams.every((team) => teams.includes(team)));
-  const finished = finishedMatches(own);
+  const finished = finishedMatches(matches);
   const rows = standings(teams, finished);
   const complete =
     teams.length === GROUP_SIZE && finished.length >= (GROUP_SIZE * (GROUP_SIZE - 1)) / 2;
@@ -55,13 +53,25 @@ function table(round: Round, teams: string[], matches: readonly MatchView[]): Ta
   return { ...round, standings: rows, through };
 }
 
+type TeamInGroup = { name: string; group: string };
+
+/** Leaves out group matches with a team from another group. They have no table to count in. */
+export function countedMatches(teams: readonly TeamInGroup[], matches: readonly MatchView[]) {
+  const groups = new Map(teams.map(({ name, group }) => [name, group]));
+  return matches.filter(
+    (match) =>
+      match.stage !== 'group' || match.teams.every((team) => groups.get(team) === match.group),
+  );
+}
+
 /** Every table and the knockouts, worked out from the matches. */
 export function tournament(
-  teams: readonly { name: string; group: string }[],
+  teams: readonly TeamInGroup[],
   matches: readonly MatchView[],
 ): { tables: Table[]; knockouts: Tie[] } {
+  const counted = countedMatches(teams, matches);
   const inRound = ({ stage, group }: Round) =>
-    matches.filter((match) => match.stage === stage && match.group === group);
+    counted.filter((match) => match.stage === stage && match.group === group);
 
   const groups = [...new Set(teams.map((team) => team.group))].sort().map((group) => {
     const round: Round = { stage: 'group', group };
