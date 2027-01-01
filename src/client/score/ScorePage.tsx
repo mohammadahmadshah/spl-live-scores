@@ -72,7 +72,7 @@ function whatNow(match: MatchView): string {
   if (match.result && 'bySuperOver' in match.result) {
     return 'Changing the score removes the winner of the super over.';
   }
-  return match.enteredAfter
+  return match.enteredAfter || !match.canUndo
     ? 'Set the score if this is not right. An admin confirms the result.'
     : 'Undo the last ball if this is not right. An admin confirms the result.';
 }
@@ -173,7 +173,11 @@ function Scoring({
         <p>{situationText(match)}</p>
         <p>{admin ? whatNow(match) : closed}</p>
         <a href={`/match/${match.id}`}>See the match page</a>
-        <a href="/score">Matches</a>
+        {admin ? (
+          <a href={`/admin/match/${match.id}`}>Open it in the admin area</a>
+        ) : (
+          <a href="/score">Matches</a>
+        )}
       </MessagePage>
     );
   }

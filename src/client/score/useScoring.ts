@@ -49,46 +49,40 @@ export function useScoring(id: string, token: string | undefined) {
   const [offline, setOffline] = useState(false);
   const queue = useRef(waiting);
   const sending = useRef(false);
+  /** Counts loads and taps. An answer that something newer overtook is old, and is not shown. */
+  const latest = useRef(0);
 
   const reload = useCallback(async () => {
-    try {
-      setData(await request<ScoringResponse>('GET', `/api/scoring/${id}`, undefined, token));
-      setFailure(null);
-    } catch (error) {
-      if (error instanceof RequestError) setFailure(error);
-      else throw error;
-    }
-  }, [id, token]);
-
-  /** A new score does not say who sent it, and somebody else may have taken the match over. */
-  const checkScorer = useCallback(async () => {
+    latest.current += 1;
+    const mine = latest.current;
     try {
       const path = `/api/scoring/${id}`;
-      const { scoredBy } = await request<ScoringResponse>('GET', path, undefined, token);
-      if (queue.current.length === 0) setData((old) => old && { ...old, scoredBy });
+      const answer = await request<ScoringResponse>('GET', path, undefined, token);
+      if (mine !== latest.current) return;
+      setData(answer);
+      setFailure(null);
     } catch (error) {
-      // The next score asks again.
       if (!(error instanceof RequestError)) throw error;
+      if (mine !== latest.current) return;
+      setFailure(error);
+      // Their link was switched off, so nothing here works any more.
+      if (error.status === 401) setData(null);
     }
   }, [id, token]);
 
   useEffect(() => {
     void reload();
     return listen(id, {
-      onMatch: (match) => {
-        // While taps are on their way, the answers to them bring the newest score.
-        if (queue.current.length > 0) return;
-        // News of an earlier ball can arrive late, and must not set the score back.
-        setData((old) =>
-          old && (match.updatedAt ?? '') >= (old.match.updatedAt ?? '') ? { ...old, match } : old,
-        );
-        void checkScorer();
+      // The news can be of an earlier ball, and does not say who is scoring now. While taps are on
+      // their way, the answers to them bring the newest score.
+      onMatch: () => {
+        if (queue.current.length === 0) void reload();
       },
       onStatus: (connected) => {
         if (connected && queue.current.length === 0) void reload();
       },
     });
-  }, [id, reload, checkScorer]);
+  }, [id, reload]);
 
   const flush = useCallback(async () => {
     if (sending.current) return;
@@ -133,6 +127,7 @@ export function useScoring(id: string, token: string | undefined) {
   const send = useCallback(
     (update: Omit<ScoreUpdate, 'requestId'>) => {
       setRefused(null);
+      latest.current += 1;
       queue.current = [...queue.current, { ...update, requestId: crypto.randomUUID() }];
       saveQueue(id, queue.current);
       setWaiting(queue.current);

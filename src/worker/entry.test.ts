@@ -259,11 +259,13 @@ test('undo does not remove a scorecard that was typed in', async () => {
   const { send } = await source('scorer', 'Sam');
   await send({ type: 'ball', runs: 4 });
   const batting = [{ name: 'A', runs: 4, balls: 1, fours: 1, sixes: 0, out: false }];
-  await send({ type: 'card', batting, bowling: [], complete: false });
+  const typed = await send({ type: 'card', batting, bowling: [], complete: false });
+  expect(typed.match.canUndo).toBe(false);
   const { status, error } = await send({ type: 'undo' });
   expect(status).toBe(422);
   expect(error).toContain('scorecard');
-  await send({ type: 'ball', runs: 1 });
+  const ball = await send({ type: 'ball', runs: 1 });
+  expect(ball.match.canUndo).toBe(true);
   const { match } = await send({ type: 'undo' });
   expect(match.innings[0]).toMatchObject({ runs: 4, card: { batting: [{ name: 'A' }] } });
 });

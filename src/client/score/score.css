@@ -285,7 +285,8 @@
 }
 
 /* Inside a page the notice lines up with the text around it. */
-.message .notice {
+.message .notice,
+.scoring .notice {
   padding-inline: 20px;
 }
 
