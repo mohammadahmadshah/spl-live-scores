@@ -78,7 +78,7 @@ test('where the match stands', () => {
   );
   expect(situationText(match({ innings: innings(163, 7, '20') }))).toBe('Reds won by 1 run');
   const level = { innings: innings(164, 7, '20') };
-  expect(situationText(match(level))).toBe('Scores level. Super over to come.');
+  expect(situationText(match(level))).toBe('Scores level. A super over decides it.');
   expect(situationText(match({ ...level, superOverWinner: 'Blues' }))).toBe(
     'Blues won the super over',
   );

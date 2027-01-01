@@ -323,3 +323,31 @@ test('unknown figures on a typed in card stay unknown until they are seen', () =
     { runs: null },
   ]);
 });
+
+test('a run out at the other end does not count against the batter facing', () => {
+  const runOut: InningsEvent = {
+    type: 'ball',
+    runs: 1,
+    wicket: true,
+    howOut: 'run out',
+    batter: 'A',
+    partnerOut: true,
+  };
+  expect(scorecard([runOut], { overs: 20 }).batting).toMatchObject([{ name: 'A', out: false }]);
+  const named = scorecard([{ ...runOut, out: 'B' }], { overs: 20 }).batting;
+  expect(named.map(({ name, out }) => [name, out])).toEqual([
+    ['A', false],
+    ['B', true],
+  ]);
+});
+
+test('a boundary counted as 7, 8 or 9 could have been a four or a six', () => {
+  const { batting } = scorecard(
+    [
+      { type: 'ball', runs: 4, batter: 'A' },
+      { type: 'ball', runs: 8, batter: 'A' },
+    ],
+    { overs: 20 },
+  );
+  expect(batting[0]).toMatchObject({ runs: 12, balls: 2, fours: null, sixes: null });
+});

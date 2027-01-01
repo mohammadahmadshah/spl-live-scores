@@ -1,8 +1,10 @@
 /** The one way a score gets in, whoever sends it. */
 import type { Change, TeamSide } from '../shared/history';
-import { closedBecause, type InningsView, type MatchView } from '../shared/match';
+import { closedBecause, type InningsView, type MatchRecord, type MatchView } from '../shared/match';
 import {
+  applyEvent,
   DISMISSALS,
+  emptyInnings,
   formatOvers,
   type InningsEvent,
   possibleDismissals,
@@ -105,6 +107,21 @@ function checkWicket(event: InningsEvent, now: InningsView | undefined) {
   if (how) throw new Implausible(`A batter cannot be out ${how} on a ${event.extra}.`);
 }
 
+/** A lower first innings can mean that the chase was won before its last balls. */
+function checkChase(event: InningsEvent, { innings, overs }: MatchRecord, view: MatchView) {
+  const [first, second] = view.innings;
+  if (event.type !== 'set' || !first || !second) return;
+  let state = emptyInnings();
+  for (const next of innings[1]?.events ?? []) {
+    if (next.type === 'ball' && state.end === 'target-reached') {
+      throw new Implausible(
+        `${second.team} were already past ${event.runs} when more balls were scored. Undo those balls first, then correct ${first.team}.`,
+      );
+    }
+    state = applyEvent(state, next, { overs, target: event.runs + 1 });
+  }
+}
+
 const sideOf = (view: MatchView, team: string): TeamSide => {
   if (team === view.teams[0]) return 'a';
   if (team === view.teams[1]) return 'b';
@@ -157,6 +174,7 @@ function decide(
 
   checkCard(event, now);
   checkWicket(event, now);
+  if (innings === 1 && second) checkChase(event, record, view);
   if (sender.role === 'reader') {
     if (innings === 1 && second) throw new Implausible('The first innings has ended.');
     // The bar never shows how the first innings ended. The second one starting says that it did.

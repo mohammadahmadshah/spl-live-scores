@@ -87,13 +87,15 @@ function ball(value: unknown): BallEvent {
   const name = (key: string) => optional(fields[key], (entry) => text(entry, 'Name'));
   return compact<BallEvent>({
     type: 'ball',
-    runs: whole(fields.runs, 'Runs', 7),
+    // The game sometimes counts a boundary as 7, 8 or 9.
+    runs: whole(fields.runs, 'Runs', 9),
     extra: optional(fields.extra, (entry) => oneOf(entry, 'Extra', EXTRAS)),
     offBat: optional(fields.offBat, (entry) => flag(entry, 'Off the bat')),
     wicket: optional(fields.wicket, (entry) => flag(entry, 'Wicket')),
     batter: name('batter'),
     bowler: name('bowler'),
     out: name('out'),
+    partnerOut: optional(fields.partnerOut, (entry) => flag(entry, 'Other batter out')),
     howOut: name('howOut'),
   });
 }

@@ -224,6 +224,37 @@ test('a typed in scorecard has to agree with the score', async () => {
   expect(match.innings[0]).toMatchObject({ runs: 30, card: { complete: true, extras: 5 } });
 });
 
+test('a run out at the other end is saved that way', async () => {
+  const { send } = await source('scorer', 'Sam');
+  const runOut = { type: 'ball', runs: 0, wicket: true, howOut: 'run out', batter: 'A' } as const;
+  const { match } = await send({ ...runOut, partnerOut: true });
+  expect(match.innings[0]?.card?.batting).toMatchObject([{ name: 'A', out: false }]);
+});
+
+test('the first innings can be corrected during the second', async () => {
+  const { send } = await source('scorer', 'Sam');
+  await send(set(150, 4, 120));
+  await send(set(20, 1, 12), { team: 'Blues' });
+  const { match } = await send(set(155, 4, 120, { correction: true }), { innings: 1 });
+  expect(match).toMatchObject({ target: 156, innings: [{ runs: 155 }, { runs: 20 }] });
+  const undone = await send({ type: 'undo' });
+  expect(undone.match).toMatchObject({ target: 151, innings: [{ runs: 150 }, { runs: 20 }] });
+});
+
+test('the first innings cannot drop below what the chase has gone past', async () => {
+  const { send } = await source('scorer', 'Sam');
+  await send(set(150, 4, 120));
+  for (const runs of [6, 6, 1]) await send({ type: 'ball', runs }, { team: 'Blues' });
+  const first = (runs: number) => send(set(runs, 4, 120, { correction: true }), { innings: 1 });
+  const { status, error } = await first(10);
+  expect(status).toBe(422);
+  expect(error).toBe(
+    'Blues were already past 10 when more balls were scored. Undo those balls first, then correct Reds.',
+  );
+  await send({ type: 'undo' });
+  expect((await first(10)).match).toMatchObject({ status: 'finished', result: { team: 'Blues' } });
+});
+
 describe('a typed in scorecard with gaps', () => {
   const batter = (more = {}) => ({
     name: 'A',
@@ -407,4 +438,14 @@ test('joining a live room', async () => {
   expect(await (await join('/api/live', socket)).text()).toBe('joined all');
   expect((await join('/api/live?match=99', socket)).status).toBe(404);
   expect((await join('/api/live')).status).toBe(426);
+});
+
+test('the game sometimes counts a boundary as 7, 8 or 9, and the score follows it', async () => {
+  const { send } = await source('scorer', 'Sam');
+  const { match } = await send({ type: 'ball', runs: 9, batter: 'A', bowler: 'Z' });
+  expect(match.innings[0]).toMatchObject({ runs: 9, balls: 1, card: { batting: [{ runs: 9 }] } });
+  expect((await send({ type: 'ball', runs: 10 })).status).toBe(400);
+  const reader = await source('reader', 'Stream');
+  await store.setController(1, null);
+  expect((await reader.send(set(18, 0, 2))).status).toBe(200);
 });
