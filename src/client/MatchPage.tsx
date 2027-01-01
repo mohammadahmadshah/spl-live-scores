@@ -9,7 +9,7 @@ import {
   overNumber,
   topPlayers,
 } from '../shared/match';
-import { BALLS_PER_OVER, type BallEvent, formatOvers } from '../shared/scoring';
+import { BALLS_PER_OVER, type BallEvent, formatOvers, isBoundary } from '../shared/scoring';
 import { parseStream } from '../shared/streams';
 import {
   ageText,
@@ -373,8 +373,7 @@ function StreamLinks({ match, team }: { match: MatchView; team: string | undefin
 
 /** The classes that colour a ball. */
 function ballKind(ball: BallEvent) {
-  const boundary = !ball.extra && (ball.runs === 4 || ball.runs === 6);
-  const kind = ball.wicket ? 'wicket' : boundary ? 'boundary' : '';
+  const kind = ball.wicket ? 'wicket' : isBoundary(ball) ? 'boundary' : '';
   return ballText(ball).length > 2 ? `${kind} small` : kind;
 }
 

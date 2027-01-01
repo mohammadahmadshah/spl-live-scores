@@ -42,6 +42,8 @@ export type MatchRecord = {
   enteredAfter?: boolean;
   /** Nothing was scored after those totals, so there is no last ball. */
   endsTypedIn?: boolean;
+  /** A scorecard was typed in after the last ball. */
+  endsWithCard?: boolean;
   /** ISO time. Only when the admin has set one. */
   startsAt?: string;
   /** ISO time of the last score change. */

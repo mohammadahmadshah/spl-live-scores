@@ -130,7 +130,7 @@
   }
 }
 
-.pad button,
+.pad button:where(:not(.button)),
 .scoring-tools button {
   border: 1px solid #8a94a6;
   border-radius: 4px;

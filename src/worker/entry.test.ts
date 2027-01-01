@@ -255,6 +255,19 @@ test('the first innings cannot drop below what the chase has gone past', async (
   expect((await first(10)).match).toMatchObject({ status: 'finished', result: { team: 'Blues' } });
 });
 
+test('undo does not remove a scorecard that was typed in', async () => {
+  const { send } = await source('scorer', 'Sam');
+  await send({ type: 'ball', runs: 4 });
+  const batting = [{ name: 'A', runs: 4, balls: 1, fours: 1, sixes: 0, out: false }];
+  await send({ type: 'card', batting, bowling: [], complete: false });
+  const { status, error } = await send({ type: 'undo' });
+  expect(status).toBe(422);
+  expect(error).toContain('scorecard');
+  await send({ type: 'ball', runs: 1 });
+  const { match } = await send({ type: 'undo' });
+  expect(match.innings[0]).toMatchObject({ runs: 4, card: { batting: [{ name: 'A' }] } });
+});
+
 describe('a typed in scorecard with gaps', () => {
   const batter = (more = {}) => ({
     name: 'A',

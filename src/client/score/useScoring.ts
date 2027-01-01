@@ -60,18 +60,35 @@ export function useScoring(id: string, token: string | undefined) {
     }
   }, [id, token]);
 
+  /** A new score does not say who sent it, and somebody else may have taken the match over. */
+  const checkScorer = useCallback(async () => {
+    try {
+      const path = `/api/scoring/${id}`;
+      const { scoredBy } = await request<ScoringResponse>('GET', path, undefined, token);
+      if (queue.current.length === 0) setData((old) => old && { ...old, scoredBy });
+    } catch (error) {
+      // The next score asks again.
+      if (!(error instanceof RequestError)) throw error;
+    }
+  }, [id, token]);
+
   useEffect(() => {
     void reload();
     return listen(id, {
       onMatch: (match) => {
         // While taps are on their way, the answers to them bring the newest score.
-        if (queue.current.length === 0) setData((old) => old && { ...old, match });
+        if (queue.current.length > 0) return;
+        // News of an earlier ball can arrive late, and must not set the score back.
+        setData((old) =>
+          old && (match.updatedAt ?? '') >= (old.match.updatedAt ?? '') ? { ...old, match } : old,
+        );
+        void checkScorer();
       },
       onStatus: (connected) => {
         if (connected && queue.current.length === 0) void reload();
       },
     });
-  }, [id, reload]);
+  }, [id, reload, checkScorer]);
 
   const flush = useCallback(async () => {
     if (sending.current) return;
@@ -98,6 +115,7 @@ export function useScoring(id: string, token: string | undefined) {
         }
         // Refused. What came after it was tapped on top of a score that does not exist.
         const lost = queue.current;
+        setOffline(false);
         queue.current = [];
         setRefused({ message: (error as Error).message, lost });
         await reload();
