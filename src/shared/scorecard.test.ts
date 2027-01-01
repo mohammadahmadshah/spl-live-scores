@@ -46,7 +46,7 @@ describe('ball by ball', () => {
     ]);
     // 4, 2 for the wide, 7 for the no-ball, nothing for the leg byes, 0 and 1.
     expect(card.bowling).toEqual([{ name: 'Z. Quick', balls: 4, runs: 14, wickets: 1 }]);
-    expect(card.complete).toBe(false);
+    expect(card).toMatchObject({ complete: false, typedIn: false });
   });
 
   test('complete once every ball has its players', () => {
@@ -279,7 +279,7 @@ test('a typed in card replaces the rest and keeps its own word on being complete
     ],
     ONE_OVER,
   );
-  expect(card).toMatchObject({ complete: true, extras: 2 });
+  expect(card).toMatchObject({ complete: true, extras: 2, typedIn: true });
 });
 
 test('balls after a card without overs leave those overs unknown', () => {
@@ -297,7 +297,7 @@ test('balls after a card without overs leave those overs unknown', () => {
     { overs: 20 },
   );
   expect(card.bowling).toEqual([{ name: 'Z. Quick', balls: null, runs: 24, wickets: 1 }]);
-  expect(card.complete).toBe(false);
+  expect(card).toMatchObject({ complete: false, typedIn: true });
 });
 
 test('unknown figures on a typed in card stay unknown until they are seen', () => {

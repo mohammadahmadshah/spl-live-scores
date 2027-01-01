@@ -58,10 +58,8 @@ export function CardForm({
     })),
     NEW_BOWLER,
   ]);
-  // A card that is already there says whether anything is missing from it.
-  const { card } = innings;
-  const started = card !== null && card.batting.length + card.bowling.length > 0;
-  const [complete, setComplete] = useState(!started || card.complete);
+  // Keeps the last answer, but only if somebody gave one.
+  const [complete, setComplete] = useState(!innings.card?.typedIn || innings.card.complete);
 
   /** Changes a row, and keeps one empty row at the end. */
   const edit = <T extends { name: string }>(rows: T[], i: number, change: Partial<T>, empty: T) => {
@@ -69,8 +67,12 @@ export function CardForm({
     return next.at(-1)?.name && next.length < 11 ? [...next, empty] : next;
   };
 
-  const save = () =>
-    onSave({
+  const save = () => {
+    const nameless = [...batters, ...bowlers].some(
+      ({ name, ...row }) => !name.trim() && Object.values(row).some((v) => v && v !== 'not out'),
+    );
+    if (nameless) throw new Error('A row has figures but no name. Add the name or clear the row.');
+    return onSave({
       type: 'card',
       complete,
       batting: batters
@@ -97,6 +99,7 @@ export function CardForm({
           }),
         ),
     });
+  };
 
   const cell = (label: string, value: string, set: (value: string) => void, pattern = '\\d*') => (
     <td data-label={label}>

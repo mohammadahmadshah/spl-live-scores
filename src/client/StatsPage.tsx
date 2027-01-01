@@ -95,9 +95,8 @@ export function StatsPage() {
   const teams = [...new Set([...stats.batting, ...stats.bowling].map((row) => row.team))].sort();
   const mine = <T extends { team: string }>(rows: T[]) =>
     team ? rows.filter((row) => row.team === team) : rows;
-  const unknown = bowling
-    ? mine(stats.bowling).some((row) => [row.balls, row.runs, row.wickets].includes(null))
-    : mine(stats.batting).some((row) => [row.balls, row.runs].includes(null));
+  const rows: object[] = bowling ? mine(stats.bowling) : mine(stats.batting);
+  const dashes = rows.some((row) => Object.values(row).includes(null));
   const choose = (next: boolean) => {
     setBowling(next);
     window.history.replaceState(null, '', next ? '#bowling' : '#batting');
@@ -114,7 +113,12 @@ export function StatsPage() {
           <h1>Player stats</h1>
           <p>{coverage(stats)}</p>
           <NotConfirmed matches={data.unconfirmed} />
-          {unknown && <p>A dash means that a figure from at least one match is not known.</p>}
+          {dashes && (
+            <p>
+              A dash means that a figure is not known for every match, or cannot be worked out, such
+              as an average without a {bowling ? 'wicket' : 'dismissal'}.
+            </p>
+          )}
         </div>
         <div className="stats-tools">
           <div className="switch">

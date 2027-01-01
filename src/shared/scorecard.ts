@@ -23,6 +23,8 @@ export type Scorecard = {
   extras: number | null;
   /** Every batter and every ball is accounted for. */
   complete: boolean;
+  /** Somebody typed this card in, and may have said that players are missing. */
+  typedIn: boolean;
 };
 
 const newBatter = (name: string): BattingEntry => ({
@@ -50,7 +52,9 @@ export function scorecard(events: readonly InningsEvent[], rules: InningsRules):
   let crease = null as { keys: string[]; at: InningsState } | null;
   let lastBowler: { key: string; at: InningsState } | null = null;
   let unnamed = false;
-  let typedIn: boolean | null = null;
+  /** What the person who typed in a card said, until something more is scored. */
+  let said: boolean | null = null;
+  let typedIn = false;
 
   const batter = (name: string) => {
     const key = playerKey(name);
@@ -166,10 +170,11 @@ export function scorecard(events: readonly InningsEvent[], rules: InningsRules):
       crease = null;
       batting = new Map(event.batting.map((entry) => [playerKey(entry.name), { ...entry }]));
       bowling = new Map(event.bowling.map((entry) => [playerKey(entry.name), { ...entry }]));
-      typedIn = event.complete;
+      said = event.complete;
+      typedIn = true;
       continue;
     }
-    if (event.type !== 'end') typedIn = null;
+    if (event.type !== 'end') said = null;
     if (event.type === 'ball') {
       onBall(event);
       // A ball with its batter named keeps the card up to date.
@@ -197,7 +202,7 @@ export function scorecard(events: readonly InningsEvent[], rules: InningsRules):
   );
   const batted = sum(cards.batting.map((entry) => entry.runs));
   const complete =
-    typedIn ??
+    said ??
     (state.end !== null &&
       state.end !== 'not-seen' &&
       !unnamed &&
@@ -207,5 +212,6 @@ export function scorecard(events: readonly InningsEvent[], rules: InningsRules):
       !gaps &&
       sum(cards.bowling.map((entry) => entry.balls)) === state.balls &&
       batted <= state.runs);
-  return { ...cards, complete, extras: complete ? state.runs - batted : null };
+  const extras = complete ? state.runs - batted : null;
+  return { ...cards, complete, typedIn, extras };
 }
