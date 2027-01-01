@@ -37,7 +37,7 @@ export type BowlingStats = {
 export type PlayerStats = {
   batting: BattingStats[];
   bowling: BowlingStats[];
-  /** Confirmed matches with a result. */
+  /** Matches with a result, confirmed or not. */
   matches: number;
   /** How many of those have at least one player's figures. */
   withCards: number;
@@ -47,17 +47,23 @@ export type PlayerStats = {
 
 const plus = (a: number | null, b: number | null) => (a === null || b === null ? null : a + b);
 
+/** Whether a match adds anything to the stats. */
+export const hasFigures = ({ result, innings }: MatchView) =>
+  result !== null &&
+  innings.some(({ card }) => card && card.batting.length + card.bowling.length > 0);
+
 /** Adds up the scorecards of finished matches. Nobody enters statistics separately. */
 export function playerStats(matches: readonly MatchView[]): PlayerStats {
   const batting = new Map<string, BattingStats & { uncertain: boolean }>();
   const bowling = new Map<string, BowlingStats>();
-  const played = matches.filter((match) => match.confirmed && match.result);
+  const played = matches.filter((match) => match.result);
   let withCards = 0;
   let complete = 0;
 
-  for (const { innings, teams } of played) {
+  for (const match of played) {
+    const { innings, teams } = match;
     const cards = innings.map((entry) => entry.card);
-    if (cards.some((card) => card && card.batting.length + card.bowling.length > 0)) withCards++;
+    if (hasFigures(match)) withCards++;
     if (cards.length === 2 && cards.every((card) => card?.complete)) complete++;
 
     for (const { team, card } of innings) {

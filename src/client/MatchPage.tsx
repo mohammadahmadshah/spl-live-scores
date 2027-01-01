@@ -8,7 +8,7 @@ import {
   type MatchView,
   overNumber,
 } from '../shared/match';
-import { BALLS_PER_OVER, formatOvers } from '../shared/scoring';
+import { BALLS_PER_OVER, type BallEvent, formatOvers } from '../shared/scoring';
 import { parseStream } from '../shared/streams';
 import {
   ageText,
@@ -175,9 +175,6 @@ function MatchBody({ match, age }: { match: MatchView; age: number | null }) {
             </p>
           </section>
         )}
-        {match.enteredAfter && (
-          <p className="panel">Added after the match, so there is no ball by ball.</p>
-        )}
         {match.noResult && !current && (
           <p className="panel">This match had no result. Both teams share the points.</p>
         )}
@@ -190,15 +187,98 @@ function MatchBody({ match, age }: { match: MatchView; age: number | null }) {
             bowlers={opponentOf(match, innings.team)}
           />
         ))}
+        {(playing || match.status === 'innings-break') && !match.innings.some(isNamed) && (
+          <p className="panel quiet">
+            The scorer has not named any players yet. The scorecard appears here once they do.
+          </p>
+        )}
         {match.innings.toReversed().map((innings) => (
           <EarlierOvers key={innings.team} innings={innings} open={innings === current} />
         ))}
       </div>
       <div className="match-side">
+        {(match.status === 'finished' || match.status === 'super-over') && (
+          <Summary match={match} />
+        )}
         {playing && current && <ThisOver innings={current} match={match} age={age} />}
         {match.status !== 'finished' && <StreamLinks match={match} team={watching} />}
       </div>
     </main>
+  );
+}
+
+const isNamed = ({ card }: InningsView) =>
+  card !== null && card.batting.length + card.bowling.length > 0;
+
+/** Says why something a reader looks for is not there. */
+function missingText({ enteredAfter, innings }: MatchView): string | null {
+  const names = innings.some(isNamed);
+  const overs = innings.some((entry) => entry.overs.length > 0);
+  if (enteredAfter && !names && !overs) {
+    return 'Added after the match from the final score. The overs and the players were not recorded.';
+  }
+  if (!names) return 'No players were named while scoring, so there is no scorecard.';
+  if (!overs) return 'The overs were not recorded.';
+  return null;
+}
+
+/** Both sides at a glance: the total and who did best. */
+function Summary({ match }: { match: MatchView }) {
+  if (match.innings.length === 0) return null;
+  const missing = missingText(match);
+  return (
+    <section className="panel summary">
+      <h2>Summary</h2>
+      {match.innings.map((innings) => {
+        const batters = (innings.card?.batting ?? [])
+          .toSorted((a, b) => b.runs - a.runs || a.balls - b.balls)
+          .slice(0, 3);
+        const bowlers = (innings.card?.bowling ?? [])
+          .filter((bowler) => bowler.wickets > 0)
+          .toSorted((a, b) => b.wickets - a.wickets || a.runs - b.runs)
+          .slice(0, 3);
+        return (
+          <div key={innings.team} className="summary-side" style={teamStyle(innings.team)}>
+            <h3>
+              <span>{innings.team}</span>
+              <span>
+                {scoreText(innings)}{' '}
+                <span className="quiet">{formatOvers(innings.balls)} overs</span>
+              </span>
+            </h3>
+            {batters.length + bowlers.length > 0 && (
+              <div className="summary-best">
+                <ul aria-label={`${innings.team}, most runs`}>
+                  {batters.map(({ name, runs, balls, out }) => (
+                    <li key={name}>
+                      <span>{name}</span>
+                      <span>
+                        <strong>
+                          {runs}
+                          {!out && innings.card?.complete && '*'}
+                        </strong>{' '}
+                        ({balls})
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <ul aria-label={`${opponentOf(match, innings.team)}, most wickets`}>
+                  {bowlers.map(({ name, wickets, runs }) => (
+                    <li key={name}>
+                      <span>{name}</span>
+                      <strong>
+                        {wickets}/{runs}
+                      </strong>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        );
+      })}
+      {missing && <p className="quiet">{missing}</p>}
+    </section>
   );
 }
 
@@ -221,20 +301,16 @@ function ThisOver({
         <h2>Over {overNumber(innings)}</h2>
         {thisOver.length > 0 && <span className="quiet">{overText(thisOver)}</span>}
       </div>
+      {innings.freeHit && <p className="free-hit">Free hit next</p>}
       {unknown ? (
         <p className="quiet">The balls so far in this over were not recorded.</p>
       ) : (
         <ol className="balls">
-          {thisOver.map((ball, i) => {
-            const boundary = !ball.extra && (ball.runs === 4 || ball.runs === 6);
-            const text = ballText(ball);
-            const kind = ball.wicket ? 'ball wicket' : boundary ? 'ball boundary' : 'ball';
-            return (
-              <li key={i} className={text.length > 2 ? `${kind} small` : kind}>
-                {text}
-              </li>
-            );
-          })}
+          {thisOver.map((ball, i) => (
+            <li key={i} className={`ball ${ballKind(ball)}`}>
+              {ballText(ball)}
+            </li>
+          ))}
           {Array.from({ length: left }, (_, i) => (
             <li key={`left-${i}`} className="ball left" aria-hidden="true" />
           ))}
@@ -296,27 +372,54 @@ function StreamLinks({ match, team }: { match: MatchView; team: string | undefin
   ));
 }
 
+/** The classes that colour a ball. */
+function ballKind(ball: BallEvent) {
+  const boundary = !ball.extra && (ball.runs === 4 || ball.runs === 6);
+  const kind = ball.wicket ? 'wicket' : boundary ? 'boundary' : '';
+  return ballText(ball).length > 2 ? `${kind} small` : kind;
+}
+
 function EarlierOvers({ innings, open }: { innings: InningsView; open: boolean }) {
   if (innings.overs.length === 0) return null;
   return (
-    <details className="panel earlier" open={open}>
+    <details className="panel earlier" open={open} style={teamStyle(innings.team)}>
       <summary>
         <h2>{innings.team}, over by over</h2>
       </summary>
-      <ol>
-        {innings.overs.toReversed().map(({ number, runs, balls, total }) => (
-          <li key={number}>
-            <span className="quiet">{number}</span>
-            <span className="earlier-balls">{balls?.map(ballText).join(' ')}</span>
-            <span>
-              {runs} {runs === 1 ? 'run' : 'runs'}{' '}
-              <span className="quiet">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Over</th>
+            <th scope="col">Balls</th>
+            <th scope="col">Runs</th>
+            <th scope="col">Score</th>
+          </tr>
+        </thead>
+        <tbody>
+          {innings.overs.toReversed().map(({ number, runs, balls, total }) => (
+            <tr key={number}>
+              <th scope="row">{number}</th>
+              <td>
+                {balls ? (
+                  <ol className="over-balls">
+                    {balls.map((ball, i) => (
+                      <li key={i} className={ballKind(ball)}>
+                        {ballText(ball)}
+                      </li>
+                    ))}
+                  </ol>
+                ) : (
+                  <span className="quiet">Not recorded</span>
+                )}
+              </td>
+              <td>{runs}</td>
+              <td>
                 {total.runs}/{total.wickets}
-              </span>
-            </span>
-          </li>
-        ))}
-      </ol>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </details>
   );
 }

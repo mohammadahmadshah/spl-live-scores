@@ -97,9 +97,9 @@ test('an incomplete card counts its runs but gives no average', () => {
   expect(stats).toMatchObject({ matches: 1, withCards: 1, complete: 0 });
 });
 
-test('only confirmed results count', () => {
+test('a result counts before it is confirmed', () => {
   const card = { batting: [bat('A', 30, 20)] };
-  expect(playerStats([match(total(120, 6, card), total(90, 5), false)]).batting).toEqual([]);
+  expect(playerStats([match(total(120, 6, card), total(90, 5), false)]).batting).toHaveLength(1);
 });
 
 test('unknown values sort last in both directions', () => {

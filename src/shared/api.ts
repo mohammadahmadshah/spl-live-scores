@@ -1,4 +1,4 @@
-import type { MatchView } from './match';
+import type { MatchName, MatchView } from './match';
 import type { PlayerStats } from './stats';
 import type { Table, Tie } from './tournament';
 
@@ -10,5 +10,11 @@ export type TablesResponse = {
   tables: Table[];
   /** The semi-finals and the final. */
   knockouts: Tie[];
+  /** Results that are counted but that no admin has checked. */
+  unconfirmed: MatchName[];
 };
-export type StatsResponse = { sample: boolean; stats: PlayerStats };
+export type StatsResponse = {
+  sample: boolean;
+  stats: PlayerStats;
+  unconfirmed: MatchName[];
+};

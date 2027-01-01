@@ -1,7 +1,15 @@
 import { expect, test } from 'vitest';
 import { type MatchRecord, matchView } from './match';
 import { type BallEvent, parseOvers } from './scoring';
-import { ageText, ballText, overText, scoreText, shareText, situationText } from './text';
+import {
+  ageText,
+  ballText,
+  comparisonText,
+  overText,
+  scoreText,
+  shareText,
+  situationText,
+} from './text';
 
 const ball = (runs: number, more: Partial<BallEvent> = {}): BallEvent => ({
   type: 'ball',
@@ -65,7 +73,9 @@ test('where the match stands', () => {
   expect(situationText(match({ innings: innings(164, 4, '19.5') }))).toBe(
     'Blues need 1 run from 1 ball',
   );
-  expect(situationText(match({ innings: innings(165, 7, '19.5') }))).toBe('Blues won by 3 wickets');
+  expect(situationText(match({ innings: innings(165, 7, '19.5') }))).toBe(
+    'Blues won by 3 wickets with 1 ball left',
+  );
   expect(situationText(match({ innings: innings(163, 7, '20') }))).toBe('Reds won by 1 run');
   const level = { innings: innings(164, 7, '20') };
   expect(situationText(match(level))).toBe('Scores level. Super over to come.');
@@ -84,4 +94,32 @@ test('link previews', () => {
     title: 'Reds 164/6 (20.0), Blues 118/4 (13.4)',
     description: 'Group C: Reds v Blues. Blues need 47 runs from 38 balls',
   });
+});
+
+test('the sides are compared only during the chase', () => {
+  const compare = (second: ReturnType<typeof total>, more: Partial<MatchRecord> = {}) => {
+    const first = [...total(8, 1, '1'), ...total(150, 5, '20')];
+    const view = match({
+      innings: [
+        { team: 'Reds', events: first },
+        { team: 'Blues', events: second },
+      ],
+      ...more,
+    });
+    const [a, b] = view.innings;
+    if (!a) throw new Error('No innings');
+    return comparisonText(view, a, b);
+  };
+  const heading = (...second: ReturnType<typeof total>) => compare(second);
+  expect(heading(...total(12, 0, '1'))).toEqual({
+    title: 'Blues are 4 runs ahead of Reds at this stage',
+    detail: 'After 1 over: Blues 12/0, Reds 8/1',
+  });
+  expect(heading(...total(8, 0, '1')).title).toContain('Level');
+  const plain = { title: 'Runs in each over', detail: null };
+  expect(compare(total(12, 0, '1'), { noResult: true })).toEqual(plain);
+  // Won, lost, and level with a super over to come.
+  expect(heading(...total(12, 0, '1'), ...total(151, 2, '18'))).toEqual(plain);
+  expect(heading(...total(12, 0, '1'), ...total(120, 10, '18'))).toEqual(plain);
+  expect(heading(...total(12, 0, '1'), ...total(150, 10, '18'))).toEqual(plain);
 });

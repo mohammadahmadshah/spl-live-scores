@@ -75,5 +75,5 @@ test('confirming does not make an old score look new', async () => {
   await new Promise((done) => setTimeout(done, 5));
   const after = await store.change(id, admin, () => [{ type: 'confirm', value: true }]);
   expect(after.updatedAt).toBe(before.updatedAt);
-  expect(await store.confirmedMatches()).toHaveLength(1);
+  expect(await store.finishedMatches()).toEqual([]);
 });

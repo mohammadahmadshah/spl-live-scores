@@ -1,7 +1,13 @@
 /** The one way a score gets in, whoever sends it. */
 import type { Change, TeamSide } from '../shared/history';
 import type { InningsView, MatchView } from '../shared/match';
-import { formatOvers, type InningsEvent, type SetEvent } from '../shared/scoring';
+import {
+  DISMISSALS,
+  formatOvers,
+  type InningsEvent,
+  possibleDismissals,
+  type SetEvent,
+} from '../shared/scoring';
 import type { ScoreUpdate } from '../shared/updates';
 import { ADMIN, type Current, type Store } from './store';
 
@@ -62,6 +68,19 @@ function checkCard(event: InningsEvent, now: InningsView | undefined) {
   }
 }
 
+/** Nobody can be bowled on a free hit, or caught off a wide. */
+function checkWicket(event: InningsEvent, now: InningsView | undefined) {
+  if (event.type !== 'ball' || !event.wicket) return;
+  const freeHit = now?.freeHit ?? false;
+  const how = DISMISSALS.find((dismissal) => dismissal === event.howOut?.toLowerCase());
+  const possible = possibleDismissals(event.extra, freeHit);
+  if (how && possible.includes(how)) return;
+  const ball = freeHit ? 'a free hit' : event.extra === 'no-ball' ? 'a no-ball' : null;
+  if (ball && /^(run out|obstruct|hit (the )?ball twice)/i.test(event.howOut ?? '')) return;
+  if (ball) throw new Implausible(`On ${ball} the batter can only be run out.`);
+  if (how) throw new Implausible(`A batter cannot be out ${how} on a ${event.extra}.`);
+}
+
 const sideOf = (view: MatchView, team: string): TeamSide => {
   if (team === view.teams[0]) return 'a';
   if (team === view.teams[1]) return 'b';
@@ -101,6 +120,7 @@ function decide(update: ScoreUpdate, sender: Sender, { view, controller }: Curre
   }
 
   checkCard(event, now);
+  checkWicket(event, now);
   if (sender.role === 'reader') {
     if (innings === 1 && second) throw new Implausible('The first innings has ended.');
     // The bar never shows how the first innings ended. The second one starting says that it did.

@@ -3,6 +3,7 @@ import type { Change, TeamSide } from '../shared/history';
 import { BALLS_PER_OVER, type BallEvent, type InningsEvent, parseOvers } from '../shared/scoring';
 import type { Database } from './db';
 import { createStore } from './store';
+import { type Tap, WHOLE_MATCH } from './wholeMatch';
 
 const GROUPS: Record<string, [string, string, string, string]> = {
   A: ['Australia', 'Ireland', 'Namibia', 'Sri Lanka'],
@@ -78,7 +79,7 @@ function named(balls: BallEvent[], batting: string[], bowling: string[]): BallEv
 
 type Sample = {
   /** In batting order. */
-  innings?: { team: string; balls?: BallEvent[]; events?: InningsEvent[] }[];
+  innings?: { team: string; balls?: BallEvent[]; events?: InningsEvent[]; taps?: Tap[] }[];
   streams?: Record<string, string>;
   enteredAfter?: boolean;
   confirmed?: boolean;
@@ -175,6 +176,27 @@ const SAMPLES: Record<string, Sample> = {
     superOverWinner: 'Afghanistan',
   },
   'Bangladesh v Zimbabwe': { noResult: true, confirmed: true },
+  // Nobody named a player in the next two, as often happens. No admin has checked the first.
+  'England v Scotland': {
+    innings: [
+      { team: 'Scotland', taps: WHOLE_MATCH[0] },
+      { team: 'England', taps: WHOLE_MATCH[1] },
+    ],
+  },
+  'Afghanistan v USA': {
+    innings: [
+      {
+        team: 'USA',
+        taps: [
+          ...innings([7, 12, 4], [2]),
+          { type: 'ball', runs: 1 },
+          { type: 'ball', runs: 0, extra: 'wide' },
+          { type: 'ball', runs: 4, extra: 'no-ball' },
+        ],
+      },
+    ],
+  },
+  'Bangladesh v India': result('India', total(171, 6, '20'), 'Bangladesh', total(149, 10, '18.3')),
 };
 
 /** Everyone in a group plays everyone else once: 24 matches. */
@@ -218,23 +240,20 @@ export async function seedSample(db: Database) {
       streamB: sample.streams?.[b.name] ?? null,
     });
     const side = (name: string): TeamSide => (name === a.name ? 'a' : 'b');
-    const innings = (sample.innings ?? []).map(({ team, balls, events }) => ({
+    const innings = (sample.innings ?? []).map(({ team, balls, events, taps }) => ({
       team: side(team),
+      taps,
       events:
         events ??
         named(balls ?? [], (team === a.name ? a : b).squad, (team === a.name ? b : a).squad),
     }));
     const changes: Change[] = sample.enteredAfter
-      ? [{ type: 'result', innings }]
-      : innings.flatMap(({ team, events }, i) =>
-          events.map(
-            (event): Change => ({
-              type: 'event',
-              innings: i === 0 ? 1 : 2,
-              team,
-              event,
-            }),
-          ),
+      ? [{ type: 'result', innings: innings.map(({ team, events }) => ({ team, events })) }]
+      : innings.flatMap(({ team, events, taps }, i) =>
+          (taps ?? events).map((event): Change => {
+            if (event.type === 'undo') return event;
+            return { type: 'event', innings: i === 0 ? 1 : 2, team, event };
+          }),
         );
     if (sample.superOverWinner) {
       changes.push({ type: 'super-over', winner: side(sample.superOverWinner) });

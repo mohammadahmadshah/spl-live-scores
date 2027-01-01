@@ -7,6 +7,7 @@ import {
   matchView,
   overNumber,
   summariseOvers,
+  unconfirmed,
 } from './match';
 import { type InningsEvent, parseOvers } from './scoring';
 import { standings } from './standings';
@@ -183,19 +184,64 @@ test('how far a score can be trusted', () => {
   expect(freshness({ status: 'innings-break' }, 9000)).toBe('live');
 });
 
-test('only confirmed results reach the table', () => {
+test('results reach the table before they are confirmed', () => {
   const innings = [
     { team: 'Blues', events: [set(150, 5, '20')] },
     { team: 'Reds', events: [set(150, 5, '20')] },
   ];
   const tied = record({ innings, superOverWinner: 'Reds' });
-  expect(finishedMatches([matchView(tied)])).toEqual([]);
   const table = standings(
     ['Reds', 'Blues'],
-    finishedMatches([
-      matchView({ ...tied, confirmed: true }),
-      matchView(record({ noResult: true, confirmed: true })),
-    ]),
+    finishedMatches([matchView(tied), matchView(record({ noResult: true, confirmed: true }))]),
   );
   expect(table[0]).toMatchObject({ team: 'Reds', won: 1, noResult: 1, points: 3 });
+});
+
+test('a match without a result does not reach the table', () => {
+  const blues = { team: 'Blues', events: [set(150, 5, '20')] };
+  const ended = (runs: number, events: InningsEvent[] = []) =>
+    matchView(
+      record({ innings: [blues, { team: 'Reds', events: [set(runs, 5, '19'), ...events] }] }),
+    );
+  const level = matchView(
+    record({ innings: [blues, { team: 'Reds', events: [set(150, 5, '20')] }] }),
+  );
+  const notSeen = ended(140, [{ type: 'end', assumed: true }]);
+  expect([ended(140).status, level.status, notSeen.status]).toEqual([
+    'live',
+    'super-over',
+    'finished',
+  ]);
+  expect(finishedMatches([matchView(record({})), ended(140), level, notSeen])).toEqual([]);
+  expect(unconfirmed([ended(140), level, notSeen])).toEqual([]);
+});
+
+test('names the results nobody has checked', () => {
+  const none = matchView(record({ noResult: true }));
+  const checked = matchView(record({ noResult: true, confirmed: true }));
+  expect(unconfirmed([none, checked])).toEqual([{ id: none.id, teams: none.teams }]);
+});
+
+test('the over in which the match ends is kept', () => {
+  const first = { team: 'Blues', events: [set(10, 10, '3')] };
+  const six: InningsEvent = { type: 'ball', runs: 6 };
+  const wide: InningsEvent = { type: 'ball', runs: 0, extra: 'wide' };
+  const oversOf = (...events: InningsEvent[]) =>
+    matchView(record({ innings: [first, { team: 'Reds', events }] })).innings[1]?.overs.filter(
+      ({ number }) => number > 1,
+    );
+  const total = { runs: 11, wickets: 0 };
+  expect(oversOf(set(4, 0, '1'), wide, six)).toEqual([
+    { number: 2, runs: 7, wickets: 0, balls: [wide, six], total },
+  ]);
+  // Won off a wide, before a ball of the over counted.
+  expect(oversOf(set(10, 0, '1'), wide)).toMatchObject([{ number: 2, runs: 1, total }]);
+  // Set straight to the winning score, so nobody knows how it got there.
+  expect(oversOf(set(4, 0, '1'), set(11, 0, '1.3'))).toEqual([]);
+});
+
+test('a scorecard added after the end does not repeat the last over', () => {
+  const card: InningsEvent = { type: 'card', batting: [], bowling: [], complete: false };
+  const list = overs(set(100, 3, '19'), ...balls(1, 1, 1, 1, 1), { type: 'end' }, card);
+  expect(list.filter(({ number }) => number === 20)).toHaveLength(1);
 });

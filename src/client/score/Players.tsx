@@ -1,7 +1,8 @@
+import { useState } from 'react';
 import type { Crease } from '../../shared/crease';
+import type { Dismissal } from '../../shared/scoring';
 import { Field } from '../form';
 
-const HOW_OUT = ['Bowled', 'Caught', 'LBW', 'Run out', 'Stumped', 'Hit wicket'];
 const PLACES = [
   ['striker', 'Batting'],
   ['partner', 'Other end'],
@@ -68,48 +69,78 @@ export function Players({
   );
 }
 
-/** How the wicket fell. Only asked for, never required. */
-export function WhoWasOut({
+/** How the wicket fell. Everything but a run out is saved with one more tap. */
+export function WicketPad({
   crease,
-  value,
-  onChange,
+  possible,
+  onSave,
+  onCancel,
 }: {
   crease: Crease;
-  value: { howOut?: string; partner?: boolean };
-  onChange: (value: { howOut?: string; partner?: boolean }) => void;
+  possible: readonly Dismissal[];
+  onSave: (wicket: { howOut?: Dismissal; partner?: boolean; runs: number }) => void;
+  onCancel: () => void;
 }) {
-  return (
-    <div className="how-out">
-      <p className="quiet">How? You can leave this out.</p>
-      <div className="pad-extras">
-        {HOW_OUT.map((label) => {
-          const howOut = label === 'LBW' ? 'lbw' : label.toLowerCase();
-          return (
+  // Nothing to choose from: only a run out is possible.
+  const [runOut, setRunOut] = useState(possible.length === 1);
+  const [partner, setPartner] = useState(false);
+  const cancel = (
+    <button type="button" className="pad-cancel" onClick={onCancel}>
+      Not a wicket
+    </button>
+  );
+  if (!runOut) {
+    return (
+      <>
+        <h2>Wicket. How was the batter out?</h2>
+        <div className="pad-how">
+          {possible.map((howOut) => (
             <button
-              key={label}
+              key={howOut}
               type="button"
-              aria-pressed={value.howOut === howOut}
-              onClick={() => onChange(value.howOut === howOut ? {} : { howOut })}
+              onClick={() => (howOut === 'run out' ? setRunOut(true) : onSave({ howOut, runs: 0 }))}
             >
-              {label}
+              {howOut === 'lbw' ? 'LBW' : howOut[0]?.toUpperCase() + howOut.slice(1)}
             </button>
-          );
-        })}
-      </div>
-      {value.howOut === 'run out' && crease.striker && crease.partner && (
-        <div className="pad-extras two-wide">
+          ))}
+          <button type="button" onClick={() => onSave({ runs: 0 })}>
+            Not sure
+          </button>
+        </div>
+        {cancel}
+      </>
+    );
+  }
+  return (
+    <>
+      <h2>Run out. How many runs were completed?</h2>
+      {crease.striker && crease.partner && (
+        <div className="pad-how two-wide">
           {[crease.striker, crease.partner].map((name, i) => (
             <button
               key={name}
               type="button"
-              aria-pressed={Boolean(value.partner) === (i === 1)}
-              onClick={() => onChange({ ...value, partner: i === 1 })}
+              aria-pressed={partner === (i === 1)}
+              onClick={() => setPartner(i === 1)}
             >
-              {name}
+              {name} out
             </button>
           ))}
         </div>
       )}
-    </div>
+      <div className="pad-how four-wide">
+        {[0, 1, 2, 3].map((runs) => (
+          <button
+            key={runs}
+            type="button"
+            className="pad-run"
+            onClick={() => onSave({ howOut: 'run out', partner, runs })}
+          >
+            {runs}
+          </button>
+        ))}
+      </div>
+      {cancel}
+    </>
   );
 }

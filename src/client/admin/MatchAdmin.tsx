@@ -84,6 +84,16 @@ export function MatchAdmin({ id, teams }: { id: string; teams: TeamView[] }) {
           </div>
         )}
         <div className="buttons">
+          {match.result && 'bySuperOver' in match.result && !match.confirmed && (
+            <button
+              type="button"
+              className="button plain"
+              disabled={busy}
+              onClick={() => act({ type: 'super-over', winner: null })}
+            >
+              Change the super over winner
+            </button>
+          )}
           {(match.result || match.noResult) && (
             <button
               type="button"

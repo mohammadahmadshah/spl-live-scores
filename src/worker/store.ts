@@ -128,12 +128,12 @@ export function createStore(db: Database) {
       return results.map(parse);
     },
 
-    /** Finished and confirmed matches in full, for the statistics. */
-    async confirmedMatches(): Promise<MatchView[]> {
+    /** Finished matches in full, for the statistics. */
+    async finishedMatches(): Promise<MatchView[]> {
       const { results } = await db
         .prepare(
           `SELECT view AS json, checked_at AS checkedAt FROM matches
-           WHERE json_extract(summary, '$.confirmed') = 1 ORDER BY id`,
+           WHERE json_extract(summary, '$.status') = 'finished' ORDER BY id`,
         )
         .all<ViewRow>();
       return results.map(parse);

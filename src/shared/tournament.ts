@@ -92,7 +92,7 @@ export function tournament(
   const final = tie(
     { stage: 'final', group: '' },
     semiFinals.map(({ name, match }) => ({
-      team: (match?.confirmed && match.result?.team) || null,
+      team: match?.result?.team ?? null,
       from: `Winner of ${name.toLowerCase()}`,
     })),
   );

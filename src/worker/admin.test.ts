@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test } from 'vitest';
-import type { MatchResponse, TablesResponse } from '../shared/api';
+import type { MatchResponse, StatsResponse, TablesResponse } from '../shared/api';
 import type { AdminMatch, AdminOverview, ScoringResponse, SourceView } from '../shared/updates';
 import { createApp } from './app';
 import { testContext, testDatabase } from './testing';
@@ -134,7 +134,7 @@ test('teams and fixtures', async () => {
 });
 
 describe('entering a finished match', () => {
-  test('either side can bat first, and the table follows once confirmed', async () => {
+  test('either side can bat first, and the table follows at once', async () => {
     const innings = [total('Blues', 142, 7, 120), total('Reds', 143, 7, 105)];
     expect((await act({ type: 'result', innings })).status).toBe(200);
     const { body } = await call<MatchResponse>('GET', '/api/matches/1');
@@ -144,11 +144,33 @@ describe('entering a finished match', () => {
       confirmed: false,
       result: { team: 'Reds', byWickets: 3 },
     });
-    const points = async () =>
-      (await call<TablesResponse>('GET', '/api/tables')).body.tables[0]?.standings[0]?.points;
-    expect(await points()).toBe(0);
+    const waiting = [{ id: '1', teams: body.match.teams }];
+    const table = async () => {
+      const { tables, unconfirmed } = (await call<TablesResponse>('GET', '/api/tables')).body;
+      return { points: tables[0]?.standings[0]?.points, unconfirmed };
+    };
+    const stats = async () => {
+      const { stats: found, unconfirmed } = (await call<StatsResponse>('GET', '/api/stats')).body;
+      return { matches: found.matches, unconfirmed };
+    };
+    expect(await table()).toEqual({ points: 2, unconfirmed: waiting });
+    // Nobody has named a player, so the stats include nothing from this match.
+    expect(await stats()).toEqual({ matches: 1, unconfirmed: [] });
+    const batting = [{ name: 'A. Opener', runs: 30, balls: 20, fours: 4, sixes: 1, out: true }];
+    const card = { type: 'card', batting, bowling: [], complete: false };
+    const update = { requestId: 'first card', innings: 1, team: 'Blues', event: card };
+    expect((await call('POST', '/api/matches/1/scores', update)).status).toBe(200);
+    expect(await stats()).toEqual({ matches: 1, unconfirmed: waiting });
     await act({ type: 'confirm', value: true });
-    expect(await points()).toBe(2);
+    expect(await table()).toEqual({ points: 2, unconfirmed: [] });
+    expect(await stats()).toEqual({ matches: 1, unconfirmed: [] });
+    // A correction takes the points away again.
+    await act({ type: 'confirm', value: false });
+    const corrected = [total('Blues', 142, 7, 120), total('Reds', 100, 10, 105)];
+    await act({ type: 'result', innings: corrected });
+    const after = (await call<TablesResponse>('GET', '/api/tables')).body.tables[0]?.standings;
+    expect(after?.[0]).toMatchObject({ team: 'Blues', points: 2 });
+    expect(after?.find(({ team }) => team === 'Reds')).toMatchObject({ points: 0 });
   });
 
   test('numbers that cannot be a finished match are refused', async () => {
@@ -165,6 +187,22 @@ describe('entering a finished match', () => {
     const innings = [total('Blues', 142, 7, 120), total('Reds', 142, 7, 120)];
     await act({ type: 'result', innings });
     expect((await act({ type: 'confirm', value: true })).status).toBe(422);
+    const result = async () =>
+      (await call<MatchResponse>('GET', '/api/matches/1')).body.match.result?.team;
+    expect((await act({ type: 'super-over', winner: 'Blues' })).status).toBe(200);
+    expect(await result()).toBe('Blues');
+    // The wrong side was tapped.
+    expect((await act({ type: 'super-over', winner: null })).status).toBe(200);
+    expect(await result()).toBeUndefined();
+    await act({ type: 'super-over', winner: 'Blues' });
+    // A scorecard does not change the score, so the winner stays.
+    const card = { type: 'card', batting: [], bowling: [], complete: false };
+    const update = { requestId: 'card', innings: 1, team: 'Blues', event: card };
+    expect((await call('POST', '/api/matches/1/scores', update)).status).toBe(200);
+    expect(await result()).toBe('Blues');
+    // New scores need a new super over.
+    await act({ type: 'result', innings });
+    expect(await result()).toBeUndefined();
     expect((await act({ type: 'super-over', winner: 'Reds' })).status).toBe(200);
     expect((await act({ type: 'confirm', value: true })).status).toBe(200);
   });
