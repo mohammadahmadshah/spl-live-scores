@@ -14,6 +14,7 @@ import {
   type BallEvent,
   type Extra,
   formatOvers,
+  isBoundary,
   parseOvers,
   possibleDismissals,
   type Total,
@@ -71,7 +72,7 @@ function whatNow(match: MatchView): string {
   if (match.result && 'bySuperOver' in match.result) {
     return 'Changing the score removes the winner of the super over.';
   }
-  return match.enteredAfter
+  return match.enteredAfter || !match.canUndo
     ? 'Set the score if this is not right. An admin confirms the result.'
     : 'Undo the last ball if this is not right. An admin confirms the result.';
 }
@@ -160,7 +161,7 @@ function Scoring({
   const someoneElse = scoredBy && !scoredBy.you ? scoredBy.name : null;
   const closed = closedBecause(match);
 
-  if (closed && (!admin || !team)) {
+  if (closed && (!admin || !team || match.confirmed)) {
     return (
       <MessagePage title={match.teams.join(' v ')}>
         {sample && <SampleNotice />}
@@ -172,7 +173,11 @@ function Scoring({
         <p>{situationText(match)}</p>
         <p>{admin ? whatNow(match) : closed}</p>
         <a href={`/match/${match.id}`}>See the match page</a>
-        <a href="/score">Matches</a>
+        {admin ? (
+          <a href={`/admin/match/${match.id}`}>Open it in the admin area</a>
+        ) : (
+          <a href="/score">Matches</a>
+        )}
       </MessagePage>
     );
   }
@@ -342,8 +347,11 @@ function Scoring({
               <section className="scoring-over" aria-label={`Over ${overNumber(now)}`}>
                 {chips.length === 0 && <span className="quiet">Over {overNumber(now)}</span>}
                 {chips.map((ball, i) => {
-                  const boundary = !ball.extra && (ball.runs === 4 || ball.runs >= 6);
-                  const kind = ball.wicket ? 'chip wicket' : boundary ? 'chip boundary' : 'chip';
+                  const kind = ball.wicket
+                    ? 'chip wicket'
+                    : isBoundary(ball)
+                      ? 'chip boundary'
+                      : 'chip';
                   return (
                     <span key={`${i}-${ballText(ball)}`} className={kind}>
                       {ballText(ball)}
@@ -441,7 +449,7 @@ function Scoring({
           <div className="scoring-tools">
             <button
               type="button"
-              disabled={waiting.length > 0 || match.confirmed || match.innings.length === 0}
+              disabled={waiting.length > 0 || match.innings.length === 0}
               onClick={() => {
                 // Before the first ball of the chase, this takes back the last one of the innings
                 // before it.
@@ -458,12 +466,7 @@ function Scoring({
             >
               Undo last ball
             </button>
-            <button
-              type="button"
-              disabled={match.confirmed}
-              aria-expanded={setting}
-              onClick={() => setSetting(!setting)}
-            >
+            <button type="button" aria-expanded={setting} onClick={() => setSetting(!setting)}>
               Set the score
             </button>
           </div>

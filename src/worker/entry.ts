@@ -156,6 +156,11 @@ function decide(
         'The final scores were typed in, so there is no last ball to take back. Set the score instead.',
       );
     }
+    if (record.endsWithCard) {
+      throw new Implausible(
+        'A scorecard was typed in after the last ball, and undo would delete it. Set the score instead.',
+      );
+    }
     return [{ type: 'undo' }];
   }
 

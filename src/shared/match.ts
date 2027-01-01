@@ -42,6 +42,8 @@ export type MatchRecord = {
   enteredAfter?: boolean;
   /** Nothing was scored after those totals, so there is no last ball. */
   endsTypedIn?: boolean;
+  /** A scorecard was typed in after the last ball. */
+  endsWithCard?: boolean;
   /** ISO time. Only when the admin has set one. */
   startsAt?: string;
   /** ISO time of the last score change. */
@@ -87,6 +89,8 @@ export type MatchView = {
   noResult: boolean;
   confirmed: boolean;
   enteredAfter: boolean;
+  /** Undo would take back a tap, and not something that was typed in. */
+  canUndo: boolean;
   startsAt: string | null;
   /** ISO time of the last score change. */
   updatedAt: string | null;
@@ -326,6 +330,7 @@ export function matchView(record: MatchRecord, now: Date = new Date()): MatchVie
     noResult: record.noResult ?? false,
     confirmed: record.confirmed ?? false,
     enteredAfter: record.enteredAfter ?? false,
+    canUndo: record.innings.length > 0 && !record.endsTypedIn && !record.endsWithCard,
     startsAt: record.startsAt ?? null,
     updatedAt: record.updatedAt ?? null,
     secondsSinceUpdate: secondsSince(record.updatedAt, now),

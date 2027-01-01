@@ -76,5 +76,6 @@ export function replay(fixture: Fixture, changes: readonly Change[]): MatchRecor
     confirmed,
     enteredAfter,
     endsTypedIn: typedIn > 0 && typedIn === events.length,
+    endsWithCard: events.at(-1)?.event.type === 'card',
   };
 }

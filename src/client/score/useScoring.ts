@@ -49,23 +49,34 @@ export function useScoring(id: string, token: string | undefined) {
   const [offline, setOffline] = useState(false);
   const queue = useRef(waiting);
   const sending = useRef(false);
+  /** Counts loads and taps. An answer that something newer overtook is old, and is not shown. */
+  const latest = useRef(0);
 
   const reload = useCallback(async () => {
+    latest.current += 1;
+    const mine = latest.current;
     try {
-      setData(await request<ScoringResponse>('GET', `/api/scoring/${id}`, undefined, token));
+      const path = `/api/scoring/${id}`;
+      const answer = await request<ScoringResponse>('GET', path, undefined, token);
+      if (mine !== latest.current) return;
+      setData(answer);
       setFailure(null);
     } catch (error) {
-      if (error instanceof RequestError) setFailure(error);
-      else throw error;
+      if (!(error instanceof RequestError)) throw error;
+      if (mine !== latest.current) return;
+      setFailure(error);
+      // Their link was switched off, so nothing here works any more.
+      if (error.status === 401) setData(null);
     }
   }, [id, token]);
 
   useEffect(() => {
     void reload();
     return listen(id, {
-      onMatch: (match) => {
-        // While taps are on their way, the answers to them bring the newest score.
-        if (queue.current.length === 0) setData((old) => old && { ...old, match });
+      // The news can be of an earlier ball, and does not say who is scoring now. While taps are on
+      // their way, the answers to them bring the newest score.
+      onMatch: () => {
+        if (queue.current.length === 0) void reload();
       },
       onStatus: (connected) => {
         if (connected && queue.current.length === 0) void reload();
@@ -98,6 +109,7 @@ export function useScoring(id: string, token: string | undefined) {
         }
         // Refused. What came after it was tapped on top of a score that does not exist.
         const lost = queue.current;
+        setOffline(false);
         queue.current = [];
         setRefused({ message: (error as Error).message, lost });
         await reload();
@@ -115,6 +127,7 @@ export function useScoring(id: string, token: string | undefined) {
   const send = useCallback(
     (update: Omit<ScoreUpdate, 'requestId'>) => {
       setRefused(null);
+      latest.current += 1;
       queue.current = [...queue.current, { ...update, requestId: crypto.randomUUID() }];
       saveQueue(id, queue.current);
       setWaiting(queue.current);
