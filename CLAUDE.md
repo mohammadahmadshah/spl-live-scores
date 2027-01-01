@@ -12,12 +12,13 @@ Read `docs/brief.md` before starting any task.
 - Keep going through agreed issues without asking at every step. Stop when
   something needs the owner: a decision, access, or a question in the brief.
 - Before merging, have the `overseer` agent check the pull request once. Give it
-  the numbers, not your own summary. Ask for a full check only when the rules for
-  scoring, points or who may score change, or before the owner merges into `main`.
+  the numbers, not your own summary. Ask for a full check when the scoring page or
+  the rules for scoring, points or who may score change, and before the owner merges
+  into `main`.
 - Fix what it proves is wrong, with a failing test or a browser script for each
-  point. Ask it again only if the fix changes those same rules, and once at most.
-  If it still fails, or you disagree, leave the pull request open for the owner. Put
-  its verdict in the pull request.
+  point, and ask the same agent again. It then checks only the fixes. Put its verdict
+  in the pull request. If you disagree with it, or it still fails after three rounds,
+  leave the pull request open for the owner.
 - Usage is limited. Each reply reads the whole conversation again, so say when a
   piece of work is done and a new session would be cheaper. Do not start other agents
   unless the owner asks.
