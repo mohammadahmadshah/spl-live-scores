@@ -107,10 +107,11 @@ the game, and whether it keeps reading in full screen.
 - https://spl-live-scores.splcricket.workers.dev, which every merge into `develop`
   updates. The owner's OK covers that site only.
 - The database holds the 16 real teams and the 24 group fixtures, without start
-  times. On 30 December 2026 it had the five results and ten squads that SPL had
-  by then. #50 lists the squads that are missing.
-- Results are copied from the SPL website by hand. It gives the top four batters
-  and bowlers of each side, without overs for the bowlers (#61).
+  times. On 1 January 2027 it had the six results SPL had by then, and ten squads.
+  #50 lists the squads that are missing.
+- Results are copied from the SPL website by hand and entered in the admin area.
+  The SPL website needs a login. It gives the top four batters and bowlers of
+  each side, without overs for the bowlers (#61).
 
 ## Questions for the owner
 
