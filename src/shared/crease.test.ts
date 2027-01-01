@@ -14,6 +14,10 @@ test('odd runs change the strike', () => {
   expect(afterBall(start, ball(4), 0)).toEqual(start);
   expect(afterBall(start, ball(0, { extra: 'wide' }), 0)).toEqual(start);
   expect(afterBall(start, ball(1, { extra: 'leg-bye' }), 0)).toMatchObject({ striker: 'B' });
+  expect(afterBall(start, ball(5), 0)).toMatchObject({ striker: 'B' });
+  // The game's wrong count of a boundary, which nobody ran.
+  expect(afterBall(start, ball(7), 0)).toEqual(start);
+  expect(afterBall(start, ball(9), 0)).toEqual(start);
 });
 
 test('the over ending changes the strike and asks for a bowler', () => {

@@ -118,13 +118,23 @@ function Scoring({
   const crease = creases.at(-1) ?? NOBODY;
   // Balls that were refused never happened, so nobody changed ends.
   const handled = useRef<typeof refused>(null);
-  const beforeUndo = useRef(creases);
+  const restore = useRef(() => {});
+  const problem = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (!refused || refused === handled.current) return;
     handled.current = refused;
-    if (refused.undo) setCreases(beforeUndo.current);
-    else setCreases((old) => old.slice(0, Math.max(1, old.length - refused.lost)));
-  }, [refused]);
+    problem.current?.scrollIntoView({ block: 'center' });
+    const events = refused.lost.filter(({ event }) => event.type !== 'take-over');
+    if (events[0]?.event.type === 'undo') return restore.current();
+    // A correction from before the first ball of the chase belongs to the innings before.
+    const here = second ? 0 : events.findIndex((update) => (update.innings ?? innings) === innings);
+    const before = here < 0 ? events.length : here;
+    if (before > 0 && first) {
+      const old = readCreases(match.id, false, first.team);
+      saveCreases(match.id, false, first.team, old.slice(0, Math.max(1, old.length - before)));
+    }
+    setCreases((old) => old.slice(0, Math.max(1, old.length - (events.length - before))));
+  }, [refused, second, first, innings, match.id]);
   useEffect(
     () => saveCreases(match.id, isSecond, team, creases),
     [match.id, isSecond, team, creases],
@@ -143,6 +153,7 @@ function Scoring({
         ))}
         <p>{situationText(match)}</p>
         <p>{admin ? whatNow(match) : closed}</p>
+        <a href={`/match/${match.id}`}>See the match page</a>
         <a href="/score">Matches</a>
       </MessagePage>
     );
@@ -167,6 +178,7 @@ function Scoring({
             </button>
           ))}
         </div>
+        <a href={`/match/${match.id}`}>See the match page</a>
       </MessagePage>
     );
   }
@@ -229,7 +241,7 @@ function Scoring({
       </header>
 
       {refused && (
-        <p className="problem" role="alert">
+        <p className="problem" role="alert" ref={problem}>
           {refused.message}
         </p>
       )}
@@ -261,7 +273,7 @@ function Scoring({
               <section className="scoring-over" aria-label={`Over ${overNumber(now)}`}>
                 {chips.length === 0 && <span className="quiet">Over {overNumber(now)}</span>}
                 {chips.map((ball, i) => {
-                  const boundary = !ball.extra && (ball.runs === 4 || ball.runs === 6);
+                  const boundary = !ball.extra && (ball.runs === 4 || ball.runs >= 6);
                   const kind = ball.wicket ? 'chip wicket' : boundary ? 'chip boundary' : 'chip';
                   return (
                     <span key={`${i}-${ballText(ball)}`} className={kind}>
@@ -287,7 +299,7 @@ function Scoring({
                 ) : (
                   <>
                     <h2>{doing ? `Runs with the ${doing}` : 'Runs on this ball'}</h2>
-                    {(extra === 'wide' || extra === 'no-ball') && (
+                    {!rare && (extra === 'wide' || extra === 'no-ball') && (
                       <p className="quiet">
                         The 1 for the {doing} is already counted. Tap 0 if there was nothing more.
                       </p>
@@ -318,7 +330,11 @@ function Scoring({
                       <>
                         <p className="quiet">
                           The game sometimes counts a boundary as 7, 8 or 9. Tap what its total went
-                          up by.
+                          up by
+                          {extra === 'wide' || extra === 'no-ball'
+                            ? `, without the 1 for the ${doing}`
+                            : ''}
+                          .
                         </p>
                         <button type="button" className="pad-cancel" onClick={() => setRare(false)}>
                           Back to 0 to 6
@@ -373,9 +389,10 @@ function Scoring({
                 // before it.
                 if (isSecond && first && !second) {
                   const before = readCreases(match.id, false, first.team);
+                  restore.current = () => saveCreases(match.id, false, first.team, before);
                   saveCreases(match.id, false, first.team, withoutLast(before));
                 } else {
-                  beforeUndo.current = creases;
+                  restore.current = () => setCreases(creases);
                   setCreases(withoutLast);
                 }
                 send({ event: { type: 'undo' } });
@@ -401,7 +418,7 @@ function Scoring({
               onSave={(event, earlier) => {
                 // Undo takes back one of these for each event. Before the first ball of the chase,
                 // it takes back the innings before.
-                if (isSecond && first && !second && earlier) {
+                if (isSecond && first && !second && mine.length === 0 && earlier) {
                   const old = readCreases(match.id, false, first.team);
                   saveCreases(match.id, false, first.team, [...old, old.at(-1) ?? NOBODY]);
                 } else setCreases((old) => [...old, crease]);

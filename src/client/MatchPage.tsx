@@ -176,7 +176,7 @@ function MatchBody({ match, age }: { match: MatchView; age: number | null }) {
             </p>
           </section>
         )}
-        {match.noResult && !current && (
+        {match.noResult && (
           <p className="panel">
             This match had no result.
             {(match.stage === 'group' || match.stage === 'super-8') &&

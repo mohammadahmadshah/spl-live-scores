@@ -12,8 +12,8 @@ import { RequestError, request } from '../request';
 
 type Waiting = Omit<ScoreUpdate, 'requestId'> & { requestId: string };
 
-/** `lost` is how many taps did not count. */
-type Refusal = { message: string; lost: number; undo: boolean };
+/** `lost` is what did not count, in order. */
+type Refusal = { message: string; lost: Waiting[] };
 
 const RETRY = 3000;
 /** Older than this, the match has moved on without them. */
@@ -97,10 +97,9 @@ export function useScoring(id: string, token: string | undefined) {
           continue;
         }
         // Refused. What came after it was tapped on top of a score that does not exist.
-        const lost = queue.current.length;
-        const undo = next.event.type === 'undo';
+        const lost = queue.current;
         queue.current = [];
-        setRefused({ message: (error as Error).message, lost, undo });
+        setRefused({ message: (error as Error).message, lost });
         await reload();
       }
       saveQueue(id, queue.current);

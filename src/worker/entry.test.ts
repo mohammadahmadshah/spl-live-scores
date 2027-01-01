@@ -241,6 +241,20 @@ test('the first innings can be corrected during the second', async () => {
   expect(undone.match).toMatchObject({ target: 151, innings: [{ runs: 150 }, { runs: 20 }] });
 });
 
+test('the first innings cannot drop below what the chase has gone past', async () => {
+  const { send } = await source('scorer', 'Sam');
+  await send(set(150, 4, 120));
+  for (const runs of [6, 6, 1]) await send({ type: 'ball', runs }, { team: 'Blues' });
+  const first = (runs: number) => send(set(runs, 4, 120, { correction: true }), { innings: 1 });
+  const { status, error } = await first(10);
+  expect(status).toBe(422);
+  expect(error).toBe(
+    'Blues were already past 10 when more balls were scored. Undo those balls first, then correct Reds.',
+  );
+  await send({ type: 'undo' });
+  expect((await first(10)).match).toMatchObject({ status: 'finished', result: { team: 'Blues' } });
+});
+
 describe('a typed in scorecard with gaps', () => {
   const batter = (more = {}) => ({
     name: 'A',

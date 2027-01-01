@@ -10,8 +10,8 @@ export function afterBall(crease: Crease, ball: BallEvent, ballsBefore: number):
     if (ball.partnerOut || (ball.out && ball.out === partner)) partner = '';
     else striker = '';
   }
-  // Four and six are hit, not run, and both are even anyway.
-  if (ball.runs % 2 === 1) [striker, partner] = [partner, striker];
+  // A boundary is not run. More than 6 is one that the game counted wrong.
+  if (ball.runs < 7 && ball.runs % 2 === 1) [striker, partner] = [partner, striker];
   if (isLegal(ball) && (ballsBefore + 1) % BALLS_PER_OVER === 0) {
     [striker, partner] = [partner, striker];
     bowler = '';

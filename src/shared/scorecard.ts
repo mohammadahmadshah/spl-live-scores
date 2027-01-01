@@ -80,6 +80,8 @@ export function scorecard(events: readonly InningsEvent[], rules: InningsRules):
         entry.runs = add(entry.runs, event.runs);
         if (event.runs === 4) entry.fours = add(entry.fours, 1);
         if (event.runs === 6) entry.sixes = add(entry.sixes, 1);
+        // The game counted a boundary wrong, and does not say which one.
+        if (event.runs > 6) forgetBoundaries(entry);
       }
     }
     if (event.bowler) {

@@ -340,3 +340,14 @@ test('a run out at the other end does not count against the batter facing', () =
     ['B', true],
   ]);
 });
+
+test('a boundary counted as 7, 8 or 9 could have been a four or a six', () => {
+  const { batting } = scorecard(
+    [
+      { type: 'ball', runs: 4, batter: 'A' },
+      { type: 'ball', runs: 8, batter: 'A' },
+    ],
+    { overs: 20 },
+  );
+  expect(batting[0]).toMatchObject({ runs: 12, balls: 2, fours: null, sixes: null });
+});
