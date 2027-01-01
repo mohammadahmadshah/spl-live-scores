@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { StatsResponse } from '../shared/api';
-import { formatOvers } from '../shared/scoring';
 import { type BattingStats, type BowlingStats, type PlayerStats, sortBy } from '../shared/stats';
+import { oversText } from '../shared/text';
 import { Footer, MessagePage, NotConfirmed, SampleNotice, SiteBar } from './Page';
 import { teamStyle } from './teams';
 import { useApi } from './useApi';
@@ -72,7 +72,7 @@ const BOWLING: Column<BowlingStats>[] = [
     short: 'Overs',
     long: 'Overs',
     value: (row) => row.balls,
-    show: (row) => formatOvers(row.balls).replace('.0', ''),
+    show: (row) => oversText(row.balls),
   },
   { short: 'Runs', long: 'Runs conceded', value: (row) => row.runs, lowIsBest: true },
   { short: '5w', long: 'Five wickets in an innings', value: (row) => row.fiveWickets },
@@ -111,6 +111,12 @@ export function StatsPage() {
           <h1>Player stats</h1>
           <p>{coverage(stats)}</p>
           <NotConfirmed matches={data.unconfirmed} />
+          {bowling && mine(stats.bowling).some((row) => row.balls === null) && (
+            <p>
+              A dash under overs and economy means that the overs of at least one match are not
+              known.
+            </p>
+          )}
         </div>
         <div className="stats-tools">
           <div className="switch">

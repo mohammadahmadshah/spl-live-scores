@@ -62,7 +62,8 @@ export type BattingEntry = {
   out: boolean;
   howOut?: string;
 };
-export type BowlingEntry = BowlerFigures;
+/** `balls` is null when nobody knows how many he bowled. */
+export type BowlingEntry = Omit<BowlerFigures, 'balls'> & { balls: number | null };
 
 /** A scorecard typed in by hand. Replaces whatever was worked out so far. */
 export type CardEvent = {
