@@ -86,24 +86,15 @@ export function ScorePage({ id, token }: { id: string; token: string | undefined
   }
   if (!data) return <MessagePage title="Loading the match" />;
   // A new innings starts with nobody at the crease.
-  return (
-    <Scoring
-      key={String(isSecondInnings(data.match))}
-      data={data}
-      scoring={scoring}
-      admin={!token}
-    />
-  );
+  return <Scoring key={String(isSecondInnings(data.match))} data={data} scoring={scoring} />;
 }
 
 function Scoring({
-  data: { sample, match, scoredBy, squads },
+  data: { sample, admin, match, scoredBy, squads },
   scoring: { refused, waiting, offline, send },
-  admin,
 }: {
   data: ScoringResponse;
   scoring: ReturnType<typeof useScoring>;
-  admin: boolean;
 }) {
   // Balls that have not arrived yet already say who is batting.
   const [battingFirst, setBattingFirst] = useState(waiting[0]?.team ?? null);
@@ -136,6 +127,15 @@ function Scoring({
   const closed = closedBecause(match);
   const innings = isSecond ? 2 : 1;
 
+  if (closed && (!admin || !team)) {
+    return (
+      <MessagePage title={match.teams.join(' v ')}>
+        <p>{situationText(match)}</p>
+        <p>{admin ? whatNow(match) : closed}</p>
+        <a href="/score">Matches</a>
+      </MessagePage>
+    );
+  }
   if (!team) {
     return (
       <MessagePage title={match.teams.join(' v ')}>
@@ -220,12 +220,7 @@ function Scoring({
           {refused.message}
         </p>
       )}
-      {closed && !admin ? (
-        <section className="panel">
-          <h2>{situationText(match)}</h2>
-          <p>{closed}</p>
-        </section>
-      ) : someoneElse ? (
+      {someoneElse ? (
         <section className="panel">
           <p>{someoneElse} is scoring this match.</p>
           <button

@@ -27,6 +27,8 @@ export type SourceView = {
 /** What the scoring page and the admin need to know about a match. */
 export type ScoringResponse = {
   sample: boolean;
+  /** Whether the admin is asking, who may also change a score that is closed to scorers. */
+  admin: boolean;
   match: MatchView;
   /** Null when nobody has taken the match over. */
   scoredBy: { name: string; you: boolean } | null;

@@ -164,14 +164,14 @@ function MatchLinks({
       {children && <p>{children}</p>}
       <ul className="match-list">
         {matches.map((match) => {
-          const finished = match.status === 'finished';
+          const decided = match.status === 'finished' || match.status === 'super-over';
           const scores = match.innings.map((innings) => `${innings.team} ${scoreText(innings)}`);
           return (
             <li key={match.id}>
               <a href={`/score/${match.id}`} className={scores.length > 0 ? 'stacked' : undefined}>
                 <strong>{match.teams.join(' v ')}</strong>
                 {scores.length > 0 && <span className="quiet">{scores.join(', ')}</span>}
-                {finished && <span className="quiet">{situationText(match)}</span>}
+                {decided && <span className="quiet">{situationText(match)}</span>}
               </a>
             </li>
           );

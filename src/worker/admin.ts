@@ -161,6 +161,7 @@ export function adminRoutes() {
     const squad = (team: number) => teams.find((entry) => entry.id === team)?.squad ?? [];
     return c.json({
       sample,
+      admin: true,
       match,
       fixture,
       scoredBy: scoredBy && { name: scoredBy.name, you: scoredBy.id === 0 },
