@@ -77,3 +77,34 @@ test('confirming does not make an old score look new', async () => {
   expect(after.updatedAt).toBe(before.updatedAt);
   expect(await store.finishedMatches()).toEqual([]);
 });
+
+test('moving a team and adding its group match at the same moment cannot both work', async () => {
+  const group = { stage: 'group' as const, group: 'A', overs: 20, startsAt: null };
+  const streams = { streamA: null, streamB: null };
+  await store.saveTeam(null, { name: 'Golds', group: 'A', squad: [] });
+  const golds = { name: 'Golds', squad: [] };
+  const attempts = [
+    () => store.saveTeam(3, { ...golds, group: 'B' }),
+    () => store.saveFixture(null, { ...group, teamA: 1, teamB: 3, ...streams }),
+  ];
+  for (const order of [attempts, attempts.toReversed()]) {
+    const done = await Promise.allSettled(order.map((attempt) => attempt()));
+    expect(done.filter(({ status }) => status === 'fulfilled')).toHaveLength(1);
+    for (const match of await store.matches()) {
+      if (match.teams.includes('Golds')) await store.deleteMatch(Number(match.id));
+    }
+    await store.saveTeam(3, { ...golds, group: 'A' });
+  }
+});
+
+test('moving a team and turning a later match into its group match cannot both work', async () => {
+  const fixture = { teamA: 1, teamB: 3, overs: 20, startsAt: null, streamA: null, streamB: null };
+  await store.saveTeam(null, { name: 'Golds', group: 'A', squad: [] });
+  const later = await store.saveFixture(null, { ...fixture, stage: 'super-8', group: '1' });
+  const done = await Promise.allSettled([
+    store.saveTeam(3, { name: 'Golds', group: 'B', squad: [] }),
+    store.saveFixture(Number(later.id), { ...fixture, stage: 'group', group: 'A' }),
+  ]);
+  expect(done.filter(({ status }) => status === 'fulfilled')).toHaveLength(1);
+  expect(await store.leftOut()).toEqual([]);
+});

@@ -3,6 +3,7 @@ import { type MatchRecord, type MatchView, matchView, summaryOf, withAge } from 
 import type { Stage } from '../shared/tournament';
 import type { FixtureInput, TeamInput, TeamView } from '../shared/updates';
 import type { Database } from './db';
+import { InputError } from './input';
 
 export type Team = TeamView;
 /** Who made a change. The admin has no source. */
@@ -37,6 +38,10 @@ export class NotFound extends Error {}
 const MATCH = `SELECT m.id, m.stage, m.group_name, m.overs, m.starts_at, m.stream_a, m.stream_b, m.controller,
     m.version, a.name AS name_a, b.name AS name_b, a.squad AS squad_a, b.squad AS squad_b
   FROM matches m JOIN teams a ON a.id = m.team_a JOIN teams b ON b.id = m.team_b`;
+
+/** True when a fixture's teams are in its group. Checked again while saving, in case a team moves. */
+const IN_GROUP = `(? <> 'group' OR
+  (SELECT COUNT(*) FROM teams WHERE id IN (?, ?) AND group_name = ?) = 2)`;
 
 const isDuplicate = (error: unknown) => /UNIQUE constraint/i.test(String(error));
 
@@ -113,8 +118,7 @@ export function createStore(db: Database) {
       .all<{ id: number; name: string; group_name: string }>();
     const a = results.find((team) => team.id === teamA);
     const b = results.find((team) => team.id === teamB);
-    // The database refuses teams that do not exist.
-    if (!a || !b) return;
+    if (!a || !b) throw new InputError('That team does not exist.');
     if (a.group_name !== b.group_name) {
       throw new HistoryError(
         `${a.name} are in Group ${a.group_name} and ${b.name} are in Group ${b.group_name}, so this cannot be a group match.`,
@@ -153,6 +157,17 @@ export function createStore(db: Database) {
         .prepare('SELECT summary AS json, checked_at AS checkedAt FROM matches ORDER BY id')
         .all<ViewRow>();
       return results.map(parse);
+    },
+
+    /** Group matches with a team from another group, so no table counts them. */
+    async leftOut(): Promise<string[]> {
+      const { results } = await db
+        .prepare(
+          `SELECT m.id FROM matches m JOIN teams a ON a.id = m.team_a JOIN teams b ON b.id = m.team_b
+           WHERE m.stage = 'group' AND (a.group_name <> m.group_name OR b.group_name <> m.group_name)`,
+        )
+        .all<{ id: number }>();
+      return results.map(({ id }) => String(id));
     },
 
     /** Finished matches in full, for the statistics. */
@@ -343,6 +358,8 @@ export function createStore(db: Database) {
         input.streamA,
         input.streamB,
       ];
+      const inGroup = [input.stage, input.teamA, input.teamB, input.group];
+      const moved = () => new HistoryError('A team moved to another group just now. Try again.');
       if (id !== null) {
         const old = await load(id);
         const teams = await db
@@ -353,32 +370,35 @@ export function createStore(db: Database) {
         if (old.changes.length > 0 && !sameTeams) {
           throw new HistoryError('The teams cannot change once the match has a score.');
         }
-        await db
+        const saved = await db
           .prepare(
             `UPDATE matches SET stage = ?, group_name = ?, team_a = ?, team_b = ?, overs = ?, starts_at = ?,
-               stream_a = ?, stream_b = ? WHERE id = ?`,
+               stream_a = ?, stream_b = ? WHERE id = ? AND ${IN_GROUP} RETURNING id`,
           )
-          .bind(...values, id)
-          .run();
+          .bind(...values, id, ...inGroup)
+          .first();
+        if (!saved) throw moved();
         return rebuild(id);
       }
       const row = await db
         .prepare(
           `INSERT INTO matches
              (stage, group_name, team_a, team_b, overs, starts_at, stream_a, stream_b, summary, view)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, '{}', '{}') RETURNING id`,
+           SELECT ?, ?, ?, ?, ?, ?, ?, ?, '{}', '{}' WHERE ${IN_GROUP} RETURNING id`,
         )
-        .bind(...values)
+        .bind(...values, ...inGroup)
         .first<{ id: number }>();
-      if (!row) throw new Error('The fixture was not saved');
+      if (!row) throw moved();
       return rebuild(row.id);
     },
 
     async deleteMatch(id: number) {
-      await db.batch([
-        db.prepare('DELETE FROM changes WHERE match_id = ?').bind(id),
-        db.prepare('DELETE FROM matches WHERE id = ?').bind(id),
-      ]);
+      // Its changes go with it.
+      const found = await db
+        .prepare('DELETE FROM matches WHERE id = ? RETURNING id')
+        .bind(id)
+        .first();
+      if (!found) throw new NotFound('Match not found');
     },
 
     /** Returns the matches that show this team, so open pages can be told. */
@@ -391,24 +411,26 @@ export function createStore(db: Database) {
           .run();
         return [];
       }
-      const stuck = await db
+      // A group match holds both its teams in that group.
+      const saved = await db
         .prepare(
-          `SELECT t.name, t.group_name AS "from" FROM teams t
-           JOIN matches m ON t.id IN (m.team_a, m.team_b)
-           WHERE t.id = ? AND t.group_name <> ? AND m.stage = 'group' AND m.group_name = t.group_name
-           LIMIT 1`,
+          `UPDATE teams SET name = ?, group_name = ?, squad = ? WHERE id = ? AND (group_name = ? OR NOT EXISTS
+             (SELECT 1 FROM matches m WHERE teams.id IN (m.team_a, m.team_b)
+              AND m.stage = 'group' AND m.group_name = teams.group_name))
+           RETURNING id`,
         )
-        .bind(id, group)
-        .first<{ name: string; from: string }>();
-      if (stuck) {
+        .bind(...values, id, group)
+        .first();
+      if (!saved) {
+        const team = await db
+          .prepare('SELECT name, group_name AS "from" FROM teams WHERE id = ?')
+          .bind(id)
+          .first<{ name: string; from: string }>();
+        if (!team) throw new NotFound('Team not found');
         throw new HistoryError(
-          `${stuck.name} have a match in Group ${stuck.from}, so they cannot move to Group ${group}. To move them, delete their group matches first.`,
+          `${team.name} have a match in Group ${team.from}, so they cannot move to Group ${group}. To move them, delete their group matches first.`,
         );
       }
-      await db
-        .prepare('UPDATE teams SET name = ?, group_name = ?, squad = ? WHERE id = ?')
-        .bind(...values, id)
-        .run();
       const { results } = await db
         .prepare('SELECT id FROM matches WHERE team_a = ? OR team_b = ?')
         .bind(id, id)
@@ -419,7 +441,11 @@ export function createStore(db: Database) {
     },
 
     async deleteTeam(id: number) {
-      await db.prepare('DELETE FROM teams WHERE id = ?').bind(id).run();
+      const found = await db
+        .prepare('DELETE FROM teams WHERE id = ? RETURNING id')
+        .bind(id)
+        .first();
+      if (!found) throw new NotFound('Team not found');
     },
   };
 }
