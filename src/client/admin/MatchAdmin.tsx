@@ -43,6 +43,16 @@ export function MatchAdmin({ id, teams }: { id: string; teams: TeamView[] }) {
         </p>
       </div>
       {problem && <Problem error={problem} />}
+      {data.strays.length > 0 && (
+        <section className="panel">
+          <h2>Left out of the table</h2>
+          <p>
+            This is a Group {fixture.group} match, but{' '}
+            {data.strays.map(({ name, group }) => `${name} are in Group ${group}`).join(' and ')}.
+            Put the teams in the right group, or delete the match.
+          </p>
+        </section>
+      )}
 
       <section className="panel">
         <h2>Score</h2>

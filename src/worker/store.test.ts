@@ -102,8 +102,9 @@ test('moving a team and turning a later match into its group match cannot both w
   await store.saveTeam(null, { name: 'Golds', group: 'A', squad: [] });
   const later = await store.saveFixture(null, { ...fixture, stage: 'super-8', group: '1' });
   const done = await Promise.allSettled([
-    store.saveTeam(3, { name: 'Golds', group: 'B', squad: [] }),
+    // The fixture is checked first, so only the check while saving can refuse it.
     store.saveFixture(Number(later.id), { ...fixture, stage: 'group', group: 'A' }),
+    store.saveTeam(3, { name: 'Golds', group: 'B', squad: [] }),
   ]);
   expect(done.filter(({ status }) => status === 'fulfilled')).toHaveLength(1);
   expect(await store.leftOut()).toEqual([]);

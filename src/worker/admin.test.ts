@@ -195,8 +195,11 @@ describe('a match and its teams stay in one group', () => {
     DB.exec("UPDATE teams SET group_name = 'B' WHERE id = 1");
     expect(await waiting()).toEqual([]);
     expect(await leftOut()).toEqual(['1']);
+    const strays = async () => (await call<AdminMatch>('GET', '/api/admin/matches/1')).body.strays;
+    expect(await strays()).toEqual([{ name: 'Reds', group: 'B' }]);
     await call('PUT', '/api/admin/teams/1', { name: 'Crimsons', group: 'A', squad: [] });
     expect(await leftOut()).toEqual([]);
+    expect(await strays()).toEqual([]);
     expect(await waiting()).toEqual(['1']);
   });
 

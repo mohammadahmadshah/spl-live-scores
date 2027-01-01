@@ -70,6 +70,8 @@ export type AdminOverview = { sample: boolean; teams: TeamView[]; sources: Sourc
 /** The ids of group matches that no table counts, because a team is in another group. */
 export type LeftOutResponse = { matches: string[] };
 export type AdminMatch = ScoringResponse & {
+  /** Teams of a group match that are in another group, so no table counts it. */
+  strays: { name: string; group: string }[];
   fixture: FixtureInput;
   history: { number: number; change: Change; madeBy: string; madeAt: string }[];
 };
