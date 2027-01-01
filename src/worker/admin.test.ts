@@ -281,7 +281,7 @@ describe('entering a finished match', () => {
     };
     expect(await send(null, true)).toMatchObject({
       status: 422,
-      body: { error: 'Z. Quick has no overs, so this card is not complete.' },
+      body: { error: expect.stringContaining('Z. Quick has no overs.') },
     });
     expect((await send('', false)).status).toBe(400);
     expect((await send(null, false)).status).toBe(200);

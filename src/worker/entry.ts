@@ -48,28 +48,48 @@ function checkReading(event: InningsEvent, now: InningsView | undefined) {
 function checkCard(event: InningsEvent, now: InningsView | undefined) {
   if (event.type !== 'card') return;
   if (!now) throw new Implausible('Enter the score of this innings first.');
-  const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
-  const runs = sum(event.batting.map((entry) => entry.runs));
-  const out = event.batting.filter((entry) => entry.out).length;
+  const { batting, bowling, complete } = event;
+  const sum = (values: (number | null)[]) =>
+    values.reduce<number>((total, value) => total + (value ?? 0), 0);
+  const runs = sum(batting.map((entry) => entry.runs));
+  const out = batting.filter((entry) => entry.out).length;
+  const wickets = sum(bowling.map((entry) => entry.wickets));
+  const conceded = sum(bowling.map((entry) => entry.runs));
+  const balls = sum(bowling.map((entry) => entry.balls));
   if (runs > now.runs)
     throw new Implausible(`The batters have ${runs} runs, but the score is ${now.runs}.`);
   if (out > now.wickets)
     throw new Implausible(`The card shows ${out} out, but the score has ${now.wickets} wickets.`);
-  if (!event.complete) return;
-  if (out < now.wickets) {
-    throw new Implausible(`The score has ${now.wickets} wickets, but the card shows ${out} out.`);
-  }
-  const unknown = event.bowling.find((entry) => entry.balls === null);
-  if (unknown) {
-    throw new Implausible(`${unknown.name} has no overs, so this card is not complete.`);
-  }
-  const balls = sum(event.bowling.map((entry) => entry.balls ?? 0));
+  if (wickets > now.wickets)
+    throw new Implausible(`The bowlers have ${wickets} wickets, but the score has ${now.wickets}.`);
+  if (conceded > now.runs)
+    throw new Implausible(`The bowlers gave away ${conceded} runs, but the score is ${now.runs}.`);
+  const wrongOvers = `The bowlers have ${formatOvers(balls)} overs, but ${formatOvers(now.balls)} were bowled.`;
   // The very last ball of an innings is sometimes not in the score.
-  if (Math.abs(balls - now.balls) > 1) {
-    throw new Implausible(
-      `The bowlers have ${formatOvers(balls)} overs, but ${formatOvers(now.balls)} were bowled.`,
+  if (balls > now.balls + 1) throw new Implausible(wrongOvers);
+  if (!complete) return;
+
+  const unfinished = (problem: string) =>
+    new Implausible(
+      `${problem} If that is not known, untick “Every batter and bowler is here” and save again.`,
     );
+  const gaps = [
+    ...batting.flatMap(({ name, ...entry }) => [
+      entry.runs === null && `${name} has no runs.`,
+      entry.balls === null && `${name} has no balls.`,
+    ]),
+    ...bowling.flatMap(({ name, ...entry }) => [
+      entry.balls === null && `${name} has no overs.`,
+      entry.runs === null && `${name} has no runs.`,
+      entry.wickets === null && `${name} has no wickets.`,
+    ]),
+  ];
+  const gap = gaps.find((entry) => entry !== false);
+  if (gap) throw unfinished(gap);
+  if (out < now.wickets) {
+    throw unfinished(`The score has ${now.wickets} wickets, but the card shows ${out} out.`);
   }
+  if (balls < now.balls - 1) throw unfinished(wrongOvers);
 }
 
 /** Nobody can be bowled on a free hit, or caught off a wide. */

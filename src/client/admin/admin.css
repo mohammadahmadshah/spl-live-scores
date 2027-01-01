@@ -165,12 +165,10 @@
   display: flex;
   flex-direction: column;
   gap: 20px;
-  overflow-x: auto;
 }
 
 .card-entry table {
   width: 100%;
-  min-width: 500px;
   border-collapse: collapse;
 }
 
@@ -203,6 +201,50 @@
 
 .card-entry select {
   min-width: 112px;
+}
+
+/* On a phone the name goes above its figures, so it stays in sight. */
+@media (max-width: 620px) {
+  .card-entry table,
+  .card-entry tbody {
+    display: block;
+  }
+
+  .card-entry th:not(:first-child) {
+    display: none;
+  }
+
+  .card-entry tr {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 2fr);
+    gap: 4px 6px;
+  }
+
+  .card-entry tbody tr {
+    padding-block: 10px;
+    border-top: 1px solid var(--line);
+  }
+
+  .card-entry th,
+  .card-entry td {
+    padding: 0;
+  }
+
+  .card-entry td:first-child,
+  .card-entry th:first-child {
+    grid-column: 1 / -1;
+    width: auto;
+  }
+
+  .card-entry td[data-label]::before {
+    content: attr(data-label);
+    font-size: 14px;
+  }
+
+  .card-entry input,
+  .card-entry select {
+    min-width: 0;
+  }
 }
 
 .check {

@@ -7,6 +7,7 @@ import {
   type InningsView,
   type MatchView,
   overNumber,
+  topPlayers,
 } from '../shared/match';
 import { BALLS_PER_OVER, type BallEvent, formatOvers } from '../shared/scoring';
 import { parseStream } from '../shared/streams';
@@ -230,13 +231,7 @@ function Summary({ match }: { match: MatchView }) {
     <section className="panel summary">
       <h2>Summary</h2>
       {match.innings.map((innings) => {
-        const batters = (innings.card?.batting ?? [])
-          .toSorted((a, b) => b.runs - a.runs || a.balls - b.balls)
-          .slice(0, 3);
-        const bowlers = (innings.card?.bowling ?? [])
-          .filter((bowler) => bowler.wickets > 0)
-          .toSorted((a, b) => b.wickets - a.wickets || a.runs - b.runs)
-          .slice(0, 3);
+        const { batters, bowlers } = topPlayers(innings);
         return (
           <div key={innings.team} className="summary-side" style={teamStyle(innings.team)}>
             <h3>
@@ -257,7 +252,7 @@ function Summary({ match }: { match: MatchView }) {
                           {runs}
                           {!out && innings.card?.complete && '*'}
                         </strong>{' '}
-                        ({balls})
+                        ({balls ?? '-'})
                       </span>
                     </li>
                   ))}
@@ -267,7 +262,7 @@ function Summary({ match }: { match: MatchView }) {
                     <li key={name}>
                       <span>{name}</span>
                       <strong>
-                        {wickets}/{runs}
+                        {wickets}/{runs ?? '-'}
                       </strong>
                     </li>
                   ))}

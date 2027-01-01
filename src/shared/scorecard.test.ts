@@ -46,7 +46,7 @@ describe('ball by ball', () => {
     ]);
     // 4, 2 for the wide, 7 for the no-ball, nothing for the leg byes, 0 and 1.
     expect(card.bowling).toEqual([{ name: 'Z. Quick', balls: 4, runs: 14, wickets: 1 }]);
-    expect(card.complete).toBe(false);
+    expect(card).toMatchObject({ complete: false, typedIn: false });
   });
 
   test('complete once every ball has its players', () => {
@@ -279,7 +279,7 @@ test('a typed in card replaces the rest and keeps its own word on being complete
     ],
     ONE_OVER,
   );
-  expect(card).toMatchObject({ complete: true, extras: 2 });
+  expect(card).toMatchObject({ complete: true, extras: 2, typedIn: true });
 });
 
 test('balls after a card without overs leave those overs unknown', () => {
@@ -297,5 +297,29 @@ test('balls after a card without overs leave those overs unknown', () => {
     { overs: 20 },
   );
   expect(card.bowling).toEqual([{ name: 'Z. Quick', balls: null, runs: 24, wickets: 1 }]);
-  expect(card.complete).toBe(false);
+  expect(card).toMatchObject({ complete: false, typedIn: true });
+});
+
+test('unknown figures on a typed in card stay unknown until they are seen', () => {
+  const card: InningsEvent = {
+    type: 'card',
+    complete: false,
+    batting: [{ name: 'A', runs: null, balls: null, fours: null, sixes: null, out: false }],
+    bowling: [{ name: 'Z', runs: null, balls: 6, wickets: null }],
+  };
+  const start: InningsEvent = { type: 'set', runs: 10, wickets: 0, balls: 6 };
+  const next: InningsEvent = { type: 'ball', runs: 4, batter: 'A', bowler: 'Z' };
+  const figures = (events: InningsEvent[]) => {
+    const { batting, bowling } = scorecard(events, { overs: 20 });
+    return [batting[0], bowling[0]];
+  };
+  expect(figures([start, card, next])).toMatchObject([
+    { runs: null, balls: null, fours: null },
+    { runs: null, balls: 7, wickets: null },
+  ]);
+  const batters = [{ name: 'A', runs: 14, balls: 7 }];
+  expect(figures([start, card, { ...start, runs: 14, balls: 7, batters }])).toMatchObject([
+    { runs: 14, balls: 7, fours: null },
+    { runs: null },
+  ]);
 });

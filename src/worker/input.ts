@@ -98,12 +98,16 @@ function ball(value: unknown): BallEvent {
   });
 }
 
+/** On a typed in card a figure can be unknown, but not simply missing. */
+const known = (value: unknown, name: string, most: number) =>
+  value === null ? null : whole(value, name, most);
+
 const batting = (value: unknown): BattingEntry => {
   const fields = object(value, 'Batter');
   return compact<BattingEntry>({
     name: text(fields.name, 'Batter'),
-    runs: whole(fields.runs, 'Runs', 400),
-    balls: whole(fields.balls, 'Balls', 300),
+    runs: known(fields.runs, 'Runs', 400),
+    balls: known(fields.balls, 'Balls', 300),
     fours: optional(fields.fours, (entry) => whole(entry, 'Fours', 100)) ?? null,
     sixes: optional(fields.sixes, (entry) => whole(entry, 'Sixes', 100)) ?? null,
     out: flag(fields.out, 'Out'),
@@ -121,12 +125,14 @@ const bowler = (value: unknown): BowlerFigures => {
   };
 };
 
-/** On a typed in card the overs may be unknown. */
 const bowling = (value: unknown): BowlingEntry => {
   const fields = object(value, 'Bowler');
-  return fields.balls === null
-    ? { ...bowler({ ...fields, balls: 0 }), balls: null }
-    : bowler(fields);
+  return {
+    name: text(fields.name, 'Bowler'),
+    balls: known(fields.balls, 'Balls bowled', 300),
+    runs: known(fields.runs, 'Runs conceded', 400),
+    wickets: known(fields.wickets, 'Wickets', 10),
+  };
 };
 
 export function inningsEvent(value: unknown): InningsEvent {

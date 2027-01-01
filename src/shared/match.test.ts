@@ -7,6 +7,7 @@ import {
   matchView,
   overNumber,
   summariseOvers,
+  topPlayers,
   unconfirmed,
 } from './match';
 import { type InningsEvent, parseOvers } from './scoring';
@@ -244,4 +245,36 @@ test('a scorecard added after the end does not repeat the last over', () => {
   const card: InningsEvent = { type: 'card', batting: [], bowling: [], complete: false };
   const list = overs(set(100, 3, '19'), ...balls(1, 1, 1, 1, 1), { type: 'end' }, card);
   expect(list.filter(({ number }) => number === 20)).toHaveLength(1);
+});
+
+test('the best players leave out unknown figures, and an unknown number loses a tie', () => {
+  const batter = (name: string, runs: number | null, balls: number | null) => ({
+    name,
+    runs,
+    balls,
+    fours: null,
+    sixes: null,
+    out: false,
+  });
+  const bowler = (name: string, wickets: number | null, runs: number | null) => ({
+    name,
+    balls: 24,
+    runs,
+    wickets,
+  });
+  const card = {
+    complete: false,
+    typedIn: true,
+    extras: null,
+    batting: [
+      batter('A', null, 9),
+      batter('B', 30, null),
+      batter('C', 30, 20),
+      batter('D', 31, 40),
+    ],
+    bowling: [bowler('V', null, 9), bowler('W', 0, 9), bowler('X', 2, null), bowler('Y', 2, 30)],
+  };
+  const { batters, bowlers } = topPlayers({ card });
+  expect(batters.map(({ name }) => name)).toEqual(['D', 'C', 'B']);
+  expect(bowlers.map(({ name }) => name)).toEqual(['Y', 'X']);
 });

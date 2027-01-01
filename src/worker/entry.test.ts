@@ -224,6 +224,69 @@ test('a typed in scorecard has to agree with the score', async () => {
   expect(match.innings[0]).toMatchObject({ runs: 30, card: { complete: true, extras: 5 } });
 });
 
+describe('a typed in scorecard with gaps', () => {
+  const batter = (more = {}) => ({
+    name: 'A',
+    runs: 20,
+    balls: 10,
+    fours: null,
+    sixes: null,
+    out: true,
+    ...more,
+  });
+  const bowler = (more = {}) => ({ name: 'Z', balls: 24, runs: 30, wickets: 1, ...more });
+  const card = async (bat: object, bowl: object, complete = false) => {
+    const { send } = await source('scorer', `S${requests}`);
+    await send(set(30, 1, 24), { takeOver: true });
+    return send({
+      type: 'card',
+      batting: [batter(bat)],
+      bowling: [bowler(bowl)],
+      complete,
+    } as InningsEvent);
+  };
+
+  test('what was left empty is kept as unknown', async () => {
+    const { status, match } = await card(
+      { runs: null, balls: null },
+      { runs: null, wickets: null },
+    );
+    expect(status).toBe(200);
+    expect(match.innings[0]?.card).toMatchObject({
+      batting: [{ runs: null, balls: null, out: true }],
+      bowling: [{ balls: 24, runs: null, wickets: null }],
+      complete: false,
+      extras: null,
+    });
+  });
+
+  test('it cannot be called complete, and the message says what to do', async () => {
+    for (const [bat, bowl, missing] of [
+      [{ runs: null }, {}, 'A has no runs'],
+      [{ balls: null }, {}, 'A has no balls'],
+      [{}, { runs: null }, 'Z has no runs'],
+      [{}, { wickets: null }, 'Z has no wickets'],
+      [{}, { balls: null }, 'Z has no overs'],
+    ] as const) {
+      const { status, error } = await card(bat, bowl, true);
+      expect(status).toBe(422);
+      expect(error).toContain(missing);
+      expect(error).toContain('untick “Every batter and bowler is here”');
+    }
+  });
+
+  test('bowling figures cannot be more than the score', async () => {
+    expect((await card({}, { wickets: 2 })).error).toContain('2 wickets');
+    expect((await card({}, { runs: 31 })).error).toContain('31 runs');
+    expect((await card({}, { balls: 30 })).error).toContain('5.0 overs');
+    expect((await card({}, { balls: 25 })).status).toBe(200);
+  });
+
+  test('a left out field is still refused', async () => {
+    expect((await card({ runs: undefined }, {})).status).toBe(400);
+  });
+});
+
 test('a wicket has to be possible on that ball', async () => {
   const { send } = await source('scorer', 'Sam');
   const out = (howOut?: string, more = {}): InningsEvent => ({
