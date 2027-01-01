@@ -1,5 +1,13 @@
 import { spawnSync } from 'node:child_process';
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, expect, test } from 'vitest';
@@ -84,6 +92,12 @@ test('when git cannot tell what changed, nothing counts as passed', () => {
 
 test('a session starts with everything in place', () => {
   expect(report()).toContain('all in place');
+});
+
+test('a cleared session gets the report too', () => {
+  const { hooks } = JSON.parse(readFileSync('.claude/settings.json', 'utf8'));
+  const [start] = hooks.SessionStart;
+  expect(start.matcher.split('|')).toEqual(['startup', 'resume', 'clear']);
 });
 
 test('a missing part is reported at the start', () => {
