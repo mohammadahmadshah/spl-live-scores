@@ -46,8 +46,9 @@ Read `docs/brief.md` before starting any task.
 - Store balls as an integer: 11.2 overs is 68 balls.
 - Never connect to the live SPL website's database.
 - Run `npm run check` before opening a pull request. Where the checks loaded, Claude
-  Code also runs it when you finish, and does not let you stop while it fails. Where
-  they did not load, run it yourself before you finish.
+  Code also runs it when you finish, and sends you back while it fails. After three
+  failed tries it lets you stop: then say what fails. Where they did not load, run it
+  yourself before you finish.
 - For a change to a screen, also use it in a browser as the person it is for:
   viewer, scorer or admin. Passing tests are not enough to call it done.
 - Open an issue for anything real under "Also noticed" in the overseer's verdict.

@@ -94,10 +94,10 @@ test('a session starts with everything in place', () => {
   expect(report()).toContain('all in place');
 });
 
-test('a cleared session gets the report too', () => {
+test('cleared and forked sessions get the report too', () => {
   const { hooks } = JSON.parse(readFileSync('.claude/settings.json', 'utf8'));
   const [start] = hooks.SessionStart;
-  expect(start.matcher.split('|')).toEqual(['startup', 'resume', 'clear']);
+  expect(start.matcher.split('|')).toEqual(['startup', 'resume', 'clear', 'fork']);
 });
 
 test('a missing part is reported at the start', () => {
