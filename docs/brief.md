@@ -18,8 +18,10 @@ player stats. All of it fills in from match data.
 
 ## Constraints
 
-- Players are on PC and PlayStation. They install nothing and get no extra
+- Players are on PC, PlayStation and Xbox. They install nothing and get no extra
   steps, including one-time setups.
+- No click per match either. The owner decided this on 1 January 2027, so sharing
+  the game window is not the plan.
 - The owner does not want to keep a computer running to read scores.
 - No readable picture and no scorer means no live score. That is acceptable.
 - Usually one to three matches run at once.
@@ -94,13 +96,20 @@ reads a picture yet. Full figures are in #15 and #29.
   test. Do not try to get around that.
 - Twitch offers a picture about every 5 minutes. That can keep a score roughly
   current, but cannot give scorecards or a reliable result.
-- Not tested: PlayStation, other players' score bars, real stream quality.
+- The game sometimes counts a boundary as 7, 8 or 9. The score follows the game's
+  total, so a reader must not refuse such a jump.
+- Not tested: PlayStation, Xbox, other players' score bars, real stream quality.
 
-**Proposed, not agreed:** a page where one PC player shares the Cricket 26
-window, or a viewer shares the tab with the stream. The page reads the score bar
-on that computer and sends only the score. It costs one click per match, which
-goes against "no extra steps", so the owner decides. Unknown: whether it slows
-the game, and whether it keeps reading in full screen.
+**Proposed, not agreed:** Twitch clips. The player approves the site once on
+Twitch. During a match the site then asks Twitch for short clips, which overlap so
+that no ball is missed, and reads the score bar in them. It works the same for PC,
+PlayStation and Xbox. Expected to be one to two minutes late, which is not measured.
+A throwaway test on the owner's own channel comes first (#16). Open points:
+
+- Approving once is a one-time setup, and the player has to stream on Twitch.
+- The clips stay on the player's channel.
+- Whether Twitch accepts regular automatic clips. Ask them before a launch.
+- We found no allowed way without a click for YouTube. Those matches need a scorer.
 
 ## Test site
 
@@ -115,7 +124,7 @@ the game, and whether it keeps reading in full screen.
 
 ## Questions for the owner
 
-1. Is one click per match from one PC player acceptable?
+1. Is approving the site once on Twitch acceptable for players?
 2. How many points does a no result give? The site assumes 1 each.
 3. How are teams level on points separated? The site assumes net run rate.
 4. Which group places go into which Super 8 group?
