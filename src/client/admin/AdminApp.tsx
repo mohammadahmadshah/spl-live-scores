@@ -63,7 +63,7 @@ export default function AdminApp() {
       <header className="plain-header">
         <nav className="bar" aria-label="Admin">
           <a className="brand" href="/admin">
-            SPL admin
+            Admin
           </a>
           <ul>
             {LINKS.map(([href, name]) => (
