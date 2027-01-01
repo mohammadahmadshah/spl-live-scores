@@ -19,7 +19,8 @@ export type Source = {
   code: string;
 };
 /** The code comes from the hash, so it cannot be used to get in. */
-const SOURCE = 'id, kind, name, status, upper(substr(token_hash, 1, 4)) AS code';
+const CODE = 'upper(substr(token_hash, 1, 4))';
+const SOURCE = `id, kind, name, status, ${CODE} AS code`;
 
 type MatchRow = {
   id: number;
@@ -348,17 +349,19 @@ export function createStore(db: Database) {
      * Switching a source off also takes it off any match it was scoring. A request that was never
      * approved is deleted instead, so it cannot be mistaken for someone who was checked.
      */
-    async setSourceStatus(id: number, status: SourceStatus) {
-      if (!(await db.prepare('SELECT 1 FROM sources WHERE id = ?').bind(id).first())) {
+    async setSourceStatus(id: number, code: string, status: SourceStatus) {
+      // A new request can get the number of a deleted one, so the code has to match too.
+      const found = `SELECT id FROM sources WHERE id = ? AND ${CODE} = ?`;
+      if (!(await db.prepare(found).bind(id, code).first())) {
         throw new NotFound('This request or link no longer exists');
       }
       const off = [
-        db.prepare("DELETE FROM sources WHERE id = ? AND status = 'requested'").bind(id),
-        db.prepare('UPDATE matches SET controller = NULL WHERE controller = ?').bind(id),
-      ];
+        `UPDATE matches SET controller = NULL WHERE controller = (${found})`,
+        `DELETE FROM sources WHERE id = (${found}) AND status = 'requested'`,
+      ].map((sql) => db.prepare(sql).bind(id, code));
       await db.batch([
         ...(status === 'off' ? off : []),
-        db.prepare('UPDATE sources SET status = ? WHERE id = ?').bind(status, id),
+        db.prepare(`UPDATE sources SET status = ? WHERE id = (${found})`).bind(status, id, code),
       ]);
     },
 

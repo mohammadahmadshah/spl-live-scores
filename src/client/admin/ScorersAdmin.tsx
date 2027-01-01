@@ -4,6 +4,12 @@ import { Field, Form, Problem, useAction } from '../form';
 import { request } from '../request';
 
 type Props = { sources: SourceView[]; onChange: () => Promise<void> };
+type ListProps = {
+  sources: SourceView[];
+  scorers?: SourceView[];
+  busy: boolean;
+  onSet: (source: SourceView, status: 'active' | 'off') => void;
+};
 type Added = { source: SourceView; token: string };
 
 /** The key goes after a #, which browsers never send to a server or a link preview. */
@@ -13,6 +19,18 @@ export function ScorersAdmin({ sources, onChange }: Props) {
   const [name, setName] = useState('');
   const [kind, setKind] = useState<SourceView['kind']>('scorer');
   const [added, setAdded] = useState<Added | null>(null);
+  // Kept here, because a list that becomes empty takes its error with it.
+  const { busy, error, run } = useAction();
+  const onSet: ListProps['onSet'] = (source, status) =>
+    run(async () => {
+      try {
+        const { code } = source;
+        await request('PUT', `/api/admin/sources/${source.id}`, { status, code });
+      } finally {
+        // When it failed, the list is out of date.
+        await onChange();
+      }
+    });
   const waiting = sources.filter((source) => source.status === 'requested');
   const active = sources.filter((source) => source.status === 'active');
   const off = sources.filter((source) => source.status === 'off');
@@ -20,6 +38,7 @@ export function ScorersAdmin({ sources, onChange }: Props) {
   return (
     <>
       <h1>Scorers</h1>
+      <Problem error={error} />
       {waiting.length > 0 && (
         <section>
           <h2>Asking to score</h2>
@@ -27,7 +46,7 @@ export function ScorersAdmin({ sources, onChange }: Props) {
             They typed these names themselves, and could have typed someone else's. Ask each person
             on SPL for the code on their screen, and approve the request with that code.
           </p>
-          <List sources={waiting} scorers={active} onChange={onChange} />
+          <List sources={waiting} scorers={active} busy={busy} onSet={onSet} />
         </section>
       )}
       <section className="panel">
@@ -41,7 +60,7 @@ export function ScorersAdmin({ sources, onChange }: Props) {
           }}
         >
           <div className="two">
-            <Field label="Name">
+            <Field label={kind === 'scorer' ? 'SPL username' : 'Name'}>
               {(id) => (
                 <input id={id} required value={name} onChange={(e) => setName(e.target.value)} />
               )}
@@ -65,13 +84,13 @@ export function ScorersAdmin({ sources, onChange }: Props) {
       {active.length > 0 && (
         <section>
           <h2>Can score</h2>
-          <List sources={active} onChange={onChange} />
+          <List sources={active} busy={busy} onSet={onSet} />
         </section>
       )}
       {off.length > 0 && (
         <section>
           <h2>Switched off</h2>
-          <List sources={off} onChange={onChange} />
+          <List sources={off} busy={busy} onSet={onSet} />
         </section>
       )}
     </>
@@ -103,56 +122,50 @@ function NewLink({ added: { source, token } }: { added: Added }) {
 
 const sameName = (a: SourceView, b: SourceView) => a.name.toLowerCase() === b.name.toLowerCase();
 
-function List({ sources, scorers = [], onChange }: Props & { scorers?: SourceView[] }) {
-  const { busy, error, run } = useAction();
-  const set = (source: SourceView, status: 'active' | 'off') =>
-    run(async () => {
-      await request('PUT', `/api/admin/sources/${source.id}`, { status });
-      await onChange();
-    });
+function List({ sources, scorers = [], busy, onSet }: ListProps) {
   return (
-    <>
-      <Problem error={error} />
-      <ul className="admin-list">
-        {sources.map((source) => (
-          <li key={source.id} className="source">
-            <span>
-              <strong>{source.name}</strong>
-              {source.kind === 'reader' && <span className="quiet"> Stream reader</span>}
-              {source.status === 'requested' && (
-                <span className="quiet">
-                  {' '}
-                  Code {source.code}, not checked.
-                  {scorers.some((scorer) => sameName(scorer, source)) &&
-                    ' Someone with this name can already score.'}
-                </span>
-              )}
-            </span>
-            <span className="buttons">
-              {source.status !== 'active' && (
-                <button
-                  type="button"
-                  className="button"
-                  disabled={busy}
-                  onClick={() => set(source, 'active')}
-                >
-                  {source.status === 'requested' ? 'Approve' : 'Switch on'}
-                </button>
-              )}
-              {source.status !== 'off' && (
-                <button
-                  type="button"
-                  className="button plain"
-                  disabled={busy}
-                  onClick={() => set(source, 'off')}
-                >
-                  {source.status === 'requested' ? 'Decline' : 'Switch off'}
-                </button>
-              )}
-            </span>
-          </li>
-        ))}
-      </ul>
-    </>
+    <ul className="admin-list">
+      {sources.map((source) => (
+        <li key={source.id} className="source">
+          <span>
+            <strong>{source.name}</strong>
+            {source.kind === 'reader' && <span className="quiet"> Stream reader</span>}
+            {source.status !== 'requested' && source.kind === 'scorer' && (
+              <span className="quiet"> Code {source.code}</span>
+            )}
+            {source.status === 'requested' && (
+              <span className="quiet">
+                {' '}
+                Code {source.code}, not checked.
+                {scorers.some((scorer) => sameName(scorer, source)) &&
+                  ' Someone with this name can already score.'}
+              </span>
+            )}
+          </span>
+          <span className="buttons">
+            {source.status !== 'active' && (
+              <button
+                type="button"
+                className="button"
+                disabled={busy}
+                onClick={() => onSet(source, 'active')}
+              >
+                {source.status === 'requested' ? 'Approve' : 'Switch on'}
+              </button>
+            )}
+            {source.status !== 'off' && (
+              <button
+                type="button"
+                className="button plain"
+                disabled={busy}
+                onClick={() => onSet(source, 'off')}
+              >
+                {source.status === 'requested' ? 'Decline' : 'Switch off'}
+              </button>
+            )}
+          </span>
+        </li>
+      ))}
+    </ul>
   );
 }

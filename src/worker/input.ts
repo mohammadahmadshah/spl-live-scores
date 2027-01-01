@@ -61,7 +61,7 @@ export function text(value: unknown, name: string, most = 40): string {
 /** Scorers and the admin see this name, so it must not be an email address. */
 export function username(value: unknown): string {
   const name = text(value, 'SPL username');
-  return /\S\s*@\s*\S+\.\S/.test(name)
+  return /\S\s*@\s*\S+\s*\.\s*\S/.test(name)
     ? fail('That is an email address. Enter an SPL username instead.')
     : name;
 }
