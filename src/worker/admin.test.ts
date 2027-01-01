@@ -133,6 +133,55 @@ test('teams and fixtures', async () => {
   expect((await call('GET', '/api/matches/1')).status).toBe(404);
 });
 
+describe('a match and its teams stay in one group', () => {
+  const played = [total('Reds', 150, 4, 120), total('Blues', 90, 10, 80)];
+  const groups = async () => {
+    const { status, body } = await call<TablesResponse>('GET', '/api/tables');
+    expect(status).toBe(200);
+    return body.tables.map(({ group, standings }) => [group, standings.map(({ team }) => team)]);
+  };
+  const move = (group: string) =>
+    call('PUT', '/api/admin/teams/1', { name: 'Reds', group, squad: [] });
+
+  test('a team with group matches cannot move, but can still be edited', async () => {
+    for (const result of [false, true]) {
+      if (result) await act({ type: 'result', innings: played });
+      const { status, body } = await move('B');
+      expect(status).toBe(422);
+      expect(body.error).toBe(
+        'Reds have a match in Group A, so they cannot move to Group B. To move them, delete their group matches first.',
+      );
+      expect(await groups()).toEqual([['A', result ? ['Reds', 'Blues'] : ['Blues', 'Reds']]]);
+    }
+    expect((await move('A')).status).toBe(200);
+    const renamed = { name: 'Crimsons', group: 'A', squad: ['Ann One'] };
+    expect((await call('PUT', '/api/admin/teams/1', renamed)).status).toBe(200);
+  });
+
+  test('later stages do not hold a team in its group', async () => {
+    const later = { ...fixture, stage: 'super-8', group: '1' };
+    expect((await call('PUT', '/api/admin/matches/1', later)).status).toBe(200);
+    expect((await move('B')).status).toBe(200);
+  });
+
+  test('a group match needs two teams of that group', async () => {
+    await call('POST', '/api/admin/teams', { name: 'Golds', group: 'B', squad: [] });
+    const apart = { ...fixture, teamB: 3 };
+    const error = 'Reds are in Group A and Golds are in Group B, so this cannot be a group match.';
+    expect(await call('POST', '/api/admin/matches', apart)).toMatchObject({
+      status: 422,
+      body: { error },
+    });
+    expect((await call('PUT', '/api/admin/matches/1', apart)).body.error).toBe(error);
+    const wrong = { ...fixture, group: 'B' };
+    expect((await call('POST', '/api/admin/matches', wrong)).body.error).toBe(
+      'Reds and Blues are in Group A, not Group B.',
+    );
+    const later = { ...apart, stage: 'super-8', group: '1' };
+    expect((await call('POST', '/api/admin/matches', later)).status).toBe(200);
+  });
+});
+
 describe('entering a finished match', () => {
   test('either side can bat first, and the table follows at once', async () => {
     const innings = [total('Blues', 142, 7, 120), total('Reds', 143, 7, 105)];

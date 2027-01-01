@@ -96,3 +96,16 @@ describe('who is through', () => {
     expect(names([...super8, first])[2]).toEqual(['Greys', null]);
   });
 });
+
+test('a match between two groups is left out instead of taking every table down', () => {
+  const { tables } = tournament(teams, [
+    won('group', 'A', 'Reds', 'Blues'),
+    won('group', 'A', 'Golds', 'Pinks'),
+    won('group', 'B', 'Pinks', 'Greys'),
+  ]);
+  const points = tables.map(({ standings }) => standings.map((row) => row.points));
+  expect(points).toEqual([
+    [2, 0, 0, 0],
+    [2, 0, 0, 0],
+  ]);
+});

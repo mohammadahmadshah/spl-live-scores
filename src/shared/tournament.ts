@@ -38,7 +38,9 @@ export type Tie = {
 };
 
 function table(round: Round, teams: string[], matches: readonly MatchView[]): Table {
-  const finished = finishedMatches(matches);
+  // A match with a team from elsewhere cannot count here, and must not take every table down.
+  const own = matches.filter((match) => match.teams.every((team) => teams.includes(team)));
+  const finished = finishedMatches(own);
   const rows = standings(teams, finished);
   const complete =
     teams.length === GROUP_SIZE && finished.length >= (GROUP_SIZE * (GROUP_SIZE - 1)) / 2;
