@@ -126,3 +126,35 @@ test('unknown values sort last in both directions', () => {
   expect(sortBy(rows, (row) => row)).toEqual([3, 1, null]);
   expect(sortBy(rows, (row) => row, true)).toEqual([1, 3, null]);
 });
+
+test('a total with an unknown match in it is unknown, not too low', () => {
+  const batting = [{ ...bat('A', 60, 40), runs: null, balls: null }];
+  const bowling = [{ ...bowl('Z', 24, 30, 2), runs: null, wickets: null }];
+  const stats = playerStats([
+    match(
+      total(180, 1, { batting: [bat('A', 60, 40)], bowling: [bowl('Z', 24, 30, 5)] }),
+      total(90, 5),
+    ),
+    match(total(180, 1, { batting, bowling, complete: false }), total(90, 5)),
+  ]);
+  expect(stats.batting[0]).toMatchObject({
+    matches: 2,
+    runs: null,
+    balls: null,
+    highest: null,
+    strikeRate: null,
+    average: null,
+    fifties: null,
+    hundreds: null,
+  });
+  expect(stats.bowling[0]).toMatchObject({
+    matches: 2,
+    balls: 48,
+    runs: null,
+    wickets: null,
+    best: null,
+    economy: null,
+    average: null,
+    fiveWickets: null,
+  });
+});

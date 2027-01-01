@@ -394,3 +394,23 @@ export function finishedMatches(views: readonly MatchView[]): FinishedMatch[] {
     ];
   });
 }
+
+/** Most runs and most wickets, up to three of each. Leaves out figures that are not known. */
+export function topPlayers({ card }: Pick<InningsView, 'card'>) {
+  const batters = (card?.batting ?? []).flatMap(({ runs, ...entry }) =>
+    runs === null ? [] : [{ ...entry, runs }],
+  );
+  const bowlers = (card?.bowling ?? []).flatMap(({ wickets, ...entry }) =>
+    wickets ? [{ ...entry, wickets }] : [],
+  );
+  // An unknown number only decides between players who are level, and then comes last.
+  const last = (value: number | null) => value ?? Number.MAX_SAFE_INTEGER;
+  return {
+    batters: batters
+      .toSorted((a, b) => b.runs - a.runs || last(a.balls) - last(b.balls))
+      .slice(0, 3),
+    bowlers: bowlers
+      .toSorted((a, b) => b.wickets - a.wickets || last(a.runs) - last(b.runs))
+      .slice(0, 3),
+  };
+}

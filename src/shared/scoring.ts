@@ -52,18 +52,23 @@ export type EndEvent = {
   assumed?: true;
 };
 
+/** A line on a scorecard. Null where a typed in card was left empty: nobody knows. */
 export type BattingEntry = {
   name: string;
-  runs: number;
-  balls: number;
+  runs: number | null;
+  balls: number | null;
   /** Null when not every ball was seen. */
   fours: number | null;
   sixes: number | null;
   out: boolean;
   howOut?: string;
 };
-/** `balls` is null when nobody knows how many he bowled. */
-export type BowlingEntry = Omit<BowlerFigures, 'balls'> & { balls: number | null };
+export type BowlingEntry = {
+  name: string;
+  balls: number | null;
+  runs: number | null;
+  wickets: number | null;
+};
 
 /** A scorecard typed in by hand. Replaces whatever was worked out so far. */
 export type CardEvent = {

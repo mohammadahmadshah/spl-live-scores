@@ -23,7 +23,6 @@ const NEW_BOWLER: Bowler = { name: '', overs: '', runs: '', wickets: '' };
 const HOW = ['not out', 'out', 'bowled', 'caught', 'lbw', 'run out', 'stumped', 'hit wicket'];
 
 const text = (value: number | null) => (value === null ? '' : String(value));
-const count = (value: string) => (value.trim() === '' ? 0 : Number(value));
 const maybe = (value: string) => (value.trim() === '' ? null : Number(value));
 
 /** Types in a scorecard from the game's own scorecard screens. */
@@ -59,7 +58,10 @@ export function CardForm({
     })),
     NEW_BOWLER,
   ]);
-  const [complete, setComplete] = useState(true);
+  // A card that is already there says whether anything is missing from it.
+  const { card } = innings;
+  const started = card !== null && card.batting.length + card.bowling.length > 0;
+  const [complete, setComplete] = useState(!started || card.complete);
 
   /** Changes a row, and keeps one empty row at the end. */
   const edit = <T extends { name: string }>(rows: T[], i: number, change: Partial<T>, empty: T) => {
@@ -76,8 +78,8 @@ export function CardForm({
         .map(
           (row): BattingEntry => ({
             name: row.name.trim(),
-            runs: count(row.runs),
-            balls: count(row.balls),
+            runs: maybe(row.runs),
+            balls: maybe(row.balls),
             fours: maybe(row.fours),
             sixes: maybe(row.sixes),
             out: row.how !== 'not out',
@@ -90,14 +92,14 @@ export function CardForm({
           (row): BowlingEntry => ({
             name: row.name.trim(),
             balls: row.overs.trim() ? parseOvers(row.overs) : null,
-            runs: count(row.runs),
-            wickets: count(row.wickets),
+            runs: maybe(row.runs),
+            wickets: maybe(row.wickets),
           }),
         ),
     });
 
   const cell = (label: string, value: string, set: (value: string) => void, pattern = '\\d*') => (
-    <td>
+    <td data-label={label}>
       <input
         aria-label={label}
         inputMode={label === 'Overs' ? 'decimal' : 'numeric'}
@@ -156,7 +158,7 @@ export function CardForm({
                   {cell('Balls', row.balls, (balls) => set({ balls }))}
                   {cell('Fours', row.fours, (fours) => set({ fours }))}
                   {cell('Sixes', row.sixes, (sixes) => set({ sixes }))}
-                  <td>
+                  <td data-label="Out">
                     <select
                       aria-label="How out"
                       value={row.how}
@@ -198,7 +200,7 @@ export function CardForm({
         </table>
       </div>
       <p className="quiet">
-        Leave a bowler's overs empty if you do not know them, and untick the box below.
+        Leave a figure empty if you do not know it, and untick the box below. Write 0 if it was 0.
       </p>
       <label className="check">
         <input

@@ -34,8 +34,8 @@ const BATTING: Column<BattingStats>[] = [
   {
     short: 'HS',
     long: 'Highest score',
-    value: (row) => row.highest + (row.highestNotOut ? 0.5 : 0),
-    show: (row) => `${row.highest}${row.highestNotOut ? '*' : ''}`,
+    value: (row) => (row.highest === null ? null : row.highest + (row.highestNotOut ? 0.5 : 0)),
+    show: (row) => (row.highest === null ? '-' : `${row.highest}${row.highestNotOut ? '*' : ''}`),
   },
   { short: 'Mat', long: 'Matches', value: (row) => row.matches },
   { short: 'Balls', long: 'Balls faced', value: (row) => row.balls },
@@ -64,8 +64,8 @@ const BOWLING: Column<BowlingStats>[] = [
   {
     short: 'Best',
     long: 'Best figures',
-    value: (row) => row.best.wickets - row.best.runs / 1000,
-    show: (row) => `${row.best.wickets}/${row.best.runs}`,
+    value: (row) => row.best && row.best.wickets - row.best.runs / 1000,
+    show: (row) => (row.best ? `${row.best.wickets}/${row.best.runs}` : '-'),
   },
   { short: 'Mat', long: 'Matches', value: (row) => row.matches },
   {
@@ -95,6 +95,9 @@ export function StatsPage() {
   const teams = [...new Set([...stats.batting, ...stats.bowling].map((row) => row.team))].sort();
   const mine = <T extends { team: string }>(rows: T[]) =>
     team ? rows.filter((row) => row.team === team) : rows;
+  const unknown = bowling
+    ? mine(stats.bowling).some((row) => [row.balls, row.runs, row.wickets].includes(null))
+    : mine(stats.batting).some((row) => [row.balls, row.runs].includes(null));
   const choose = (next: boolean) => {
     setBowling(next);
     window.history.replaceState(null, '', next ? '#bowling' : '#batting');
@@ -111,12 +114,7 @@ export function StatsPage() {
           <h1>Player stats</h1>
           <p>{coverage(stats)}</p>
           <NotConfirmed matches={data.unconfirmed} />
-          {bowling && mine(stats.bowling).some((row) => row.balls === null) && (
-            <p>
-              A dash under overs and economy means that the overs of at least one match are not
-              known.
-            </p>
-          )}
+          {unknown && <p>A dash means that a figure from at least one match is not known.</p>}
         </div>
         <div className="stats-tools">
           <div className="switch">

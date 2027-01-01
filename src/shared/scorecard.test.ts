@@ -299,3 +299,27 @@ test('balls after a card without overs leave those overs unknown', () => {
   expect(card.bowling).toEqual([{ name: 'Z. Quick', balls: null, runs: 24, wickets: 1 }]);
   expect(card.complete).toBe(false);
 });
+
+test('unknown figures on a typed in card stay unknown until they are seen', () => {
+  const card: InningsEvent = {
+    type: 'card',
+    complete: false,
+    batting: [{ name: 'A', runs: null, balls: null, fours: null, sixes: null, out: false }],
+    bowling: [{ name: 'Z', runs: null, balls: 6, wickets: null }],
+  };
+  const start: InningsEvent = { type: 'set', runs: 10, wickets: 0, balls: 6 };
+  const next: InningsEvent = { type: 'ball', runs: 4, batter: 'A', bowler: 'Z' };
+  const figures = (events: InningsEvent[]) => {
+    const { batting, bowling } = scorecard(events, { overs: 20 });
+    return [batting[0], bowling[0]];
+  };
+  expect(figures([start, card, next])).toMatchObject([
+    { runs: null, balls: null, fours: null },
+    { runs: null, balls: 7, wickets: null },
+  ]);
+  const batters = [{ name: 'A', runs: 14, balls: 7 }];
+  expect(figures([start, card, { ...start, runs: 14, balls: 7, batters }])).toMatchObject([
+    { runs: 14, balls: 7, fours: null },
+    { runs: null },
+  ]);
+});

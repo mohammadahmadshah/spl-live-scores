@@ -3,11 +3,11 @@ import { type BattingEntry, type BowlingEntry, runRate } from '../shared/scoring
 import { oversText, scoreText } from '../shared/text';
 import { teamStyle } from './teams';
 
-const strikeRate = (runs: number, balls: number) =>
-  balls === 0 ? '-' : ((runs / balls) * 100).toFixed(1);
+const strikeRate = ({ runs, balls }: BattingEntry) =>
+  runs === null || !balls ? '-' : ((runs / balls) * 100).toFixed(1);
 
 const economyText = ({ runs, balls }: BowlingEntry) =>
-  (balls === null ? null : runRate(runs, balls))?.toFixed(2) ?? '-';
+  (runs === null || balls === null ? null : runRate(runs, balls))?.toFixed(2) ?? '-';
 
 /** Nothing for a batter whose wicket may have been missed. */
 function battingText({ out, howOut }: BattingEntry, { card, end }: InningsView) {
@@ -52,11 +52,11 @@ export function ScorecardPanel({ innings, bowlers }: { innings: InningsView; bow
                   {batter.name}
                   <span className="quiet">{battingText(batter, innings)}</span>
                 </th>
-                <td className="main-figure">{batter.runs}</td>
-                <td>{batter.balls}</td>
+                <td className="main-figure">{batter.runs ?? '-'}</td>
+                <td>{batter.balls ?? '-'}</td>
                 <td>{batter.fours ?? '-'}</td>
                 <td>{batter.sixes ?? '-'}</td>
-                <td>{strikeRate(batter.runs, batter.balls)}</td>
+                <td>{strikeRate(batter)}</td>
               </tr>
             ))}
             {card.extras !== null && (
@@ -86,8 +86,8 @@ export function ScorecardPanel({ innings, bowlers }: { innings: InningsView; bow
               <tr key={bowler.name}>
                 <th scope="row">{bowler.name}</th>
                 <td>{oversText(bowler.balls)}</td>
-                <td>{bowler.runs}</td>
-                <td className="main-figure">{bowler.wickets}</td>
+                <td>{bowler.runs ?? '-'}</td>
+                <td className="main-figure">{bowler.wickets ?? '-'}</td>
                 <td>{economyText(bowler)}</td>
               </tr>
             ))}

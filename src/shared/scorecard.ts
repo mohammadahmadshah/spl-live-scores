@@ -71,9 +71,9 @@ export function scorecard(events: readonly InningsEvent[], rules: InningsRules):
     const offBat = !event.extra || (event.extra === 'no-ball' && event.offBat !== false);
     if (event.batter) {
       const entry = batter(event.batter);
-      if (event.extra !== 'wide') entry.balls++;
+      if (event.extra !== 'wide') entry.balls = add(entry.balls, 1);
       if (offBat) {
-        entry.runs += event.runs;
+        entry.runs = add(entry.runs, event.runs);
         if (event.runs === 4) entry.fours = add(entry.fours, 1);
         if (event.runs === 6) entry.sixes = add(entry.sixes, 1);
       }
@@ -81,8 +81,10 @@ export function scorecard(events: readonly InningsEvent[], rules: InningsRules):
     if (event.bowler) {
       const entry = bowler(event.bowler);
       if (isLegal(event)) entry.balls = add(entry.balls, 1);
-      if (!bye) entry.runs += event.extra === 'no-ball' && !offBat ? 1 : ballRuns(event);
-      if (event.wicket && event.howOut !== 'run out') entry.wickets++;
+      if (!bye) {
+        entry.runs = add(entry.runs, event.extra === 'no-ball' && !offBat ? 1 : ballRuns(event));
+      }
+      if (event.wicket && event.howOut !== 'run out') entry.wickets = add(entry.wickets, 1);
     }
     const out = event.wicket && (event.out ?? event.batter);
     if (out) Object.assign(batter(out), { out: true, howOut: event.howOut });
@@ -94,8 +96,9 @@ export function scorecard(events: readonly InningsEvent[], rules: InningsRules):
       crease = { keys: event.batters.map(({ name }) => playerKey(name)), at: state };
       for (const { name, runs, balls } of event.batters) {
         const entry = batter(name);
-        const scored = runs - entry.runs;
-        const faced = balls - entry.balls;
+        // Without the figures before this, nobody knows what was scored since.
+        const scored = entry.runs === null ? -1 : runs - entry.runs;
+        const faced = entry.balls === null ? -1 : balls - entry.balls;
         // A boundary is only certain when a single ball separates two readings.
         const oneBall = faced >= 0 && faced <= 1;
         if (scored < 0 || faced < 0 || (!oneBall && scored >= 4)) {
@@ -137,7 +140,8 @@ export function scorecard(events: readonly InningsEvent[], rules: InningsRules):
       rest.balls -= balls - (before?.balls ?? 0);
     }
     const sure = left.length === 1 && now.wickets === at.wickets + 1;
-    if (sure && rest.balls > 0 && (rest.balls === 1 || rest.runs === 0)) gone.balls += rest.balls;
+    if (sure && rest.balls > 0 && (rest.balls === 1 || rest.runs === 0))
+      gone.balls = add(gone.balls, rest.balls);
     else if (!sure || rest.balls !== 0) entries.forEach(forgetBoundaries);
   }
 
@@ -149,8 +153,10 @@ export function scorecard(events: readonly InningsEvent[], rules: InningsRules):
     const over = event.over && overFits(event.over, event) ? event.over : [];
     if (event.balls - over.filter(isLegal).length !== at.balls + 1) return;
     entry.balls++;
-    entry.runs += event.runs - over.reduce((sum, ball) => sum + ballRuns(ball), 0) - at.runs;
-    entry.wickets += event.wickets - over.filter((ball) => ball.wicket).length - at.wickets;
+    const before = over.reduce((sum, ball) => sum + ballRuns(ball), 0);
+    const wicketsBefore = over.filter((ball) => ball.wicket).length;
+    entry.runs = add(entry.runs, event.runs - before - at.runs);
+    entry.wickets = add(entry.wickets, event.wickets - wicketsBefore - at.wickets);
   }
 
   for (const event of events) {
@@ -183,7 +189,12 @@ export function scorecard(events: readonly InningsEvent[], rules: InningsRules):
   }
 
   const cards = { batting: [...batting.values()], bowling: [...bowling.values()] };
-  const sum = (list: number[]) => list.reduce((total, value) => total + value, 0);
+  const sum = (list: (number | null)[]) =>
+    list.reduce<number>((total, value) => total + (value ?? 0), 0);
+  const gaps = [...cards.batting, ...cards.bowling].some(
+    (entry) =>
+      entry.runs === null || entry.balls === null || ('wickets' in entry && entry.wickets === null),
+  );
   const batted = sum(cards.batting.map((entry) => entry.runs));
   const complete =
     typedIn ??
@@ -193,8 +204,8 @@ export function scorecard(events: readonly InningsEvent[], rules: InningsRules):
       // A batter who never faced a ball may not have been named.
       cards.batting.length <= Math.min(state.wickets + 2, 11) &&
       cards.batting.filter((entry) => entry.out).length === state.wickets &&
-      cards.bowling.every((entry) => entry.balls !== null) &&
-      sum(cards.bowling.map((entry) => entry.balls ?? 0)) === state.balls &&
+      !gaps &&
+      sum(cards.bowling.map((entry) => entry.balls)) === state.balls &&
       batted <= state.runs);
   return { ...cards, complete, extras: complete ? state.runs - batted : null };
 }
