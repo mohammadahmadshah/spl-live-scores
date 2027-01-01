@@ -223,7 +223,7 @@ function FinishedMatch({ match }: { match: MatchView }) {
   const summary = situationText(match);
   return (
     <li>
-      <a className="finished" href={`/match/${match.id}`}>
+      <a className="stacked" href={`/match/${match.id}`}>
         {match.teams.map((team) => {
           const innings = match.innings.find((entry) => entry.team === team);
           return (
