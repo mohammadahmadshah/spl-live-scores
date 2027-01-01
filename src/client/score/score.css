@@ -1,5 +1,13 @@
 .choose {
+  margin-top: 8px;
+}
+
+.choose .match-list {
   margin: 8px calc(var(--gutter) * -1) 0;
+}
+
+.choose .match-list a {
+  padding-inline: var(--gutter);
 }
 
 .scoring {

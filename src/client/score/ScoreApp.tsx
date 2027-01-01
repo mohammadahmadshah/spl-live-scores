@@ -2,9 +2,10 @@ import './score.css';
 import { useCallback, useEffect, useState } from 'react';
 import type { MatchesResponse } from '../../shared/api';
 import type { MatchView } from '../../shared/match';
-import { scoreText } from '../../shared/text';
+import { scoreText, situationText } from '../../shared/text';
 import type { SourceView } from '../../shared/updates';
 import { Field, Form } from '../form';
+import { matchesToScore } from '../matchList';
 import { MessagePage } from '../Page';
 import { RequestError, request } from '../request';
 import { readToken, saveToken } from './access';
@@ -121,29 +122,57 @@ function ChooseMatch({ name }: { name: string }) {
   const [problem, setProblem] = useState('');
   useEffect(() => {
     request<MatchesResponse>('GET', '/api/matches').then(
-      (answer) => setMatches(answer.matches.filter((match) => match.status !== 'finished')),
+      (answer) => setMatches(answer.matches),
       (error: Error) => setProblem(error.message),
     );
   }, []);
   if (!matches) return <MessagePage title={problem || 'Loading'} />;
-  const playing = (match: MatchView) => match.status !== 'upcoming';
-  const sorted = [...matches.filter(playing), ...matches.filter((match) => !playing(match))];
+  const { live, upcoming, finished } = matchesToScore(matches);
+  const none = live.length + upcoming.length + finished.length === 0;
   return (
     <MessagePage title="Which match are you watching?">
       <p>You are scoring as {name}.</p>
-      {sorted.length === 0 && <p>There are no matches left to score.</p>}
-      <ul className="match-list choose">
-        {sorted.map((match) => (
-          <li key={match.id}>
-            <a href={`/score/${match.id}`}>
-              <strong>{match.teams.join(' v ')}</strong>
-              <span className="quiet">
-                {match.innings.map((innings) => scoreText(innings)).join(', ') || 'Not started'}
-              </span>
-            </a>
-          </li>
-        ))}
-      </ul>
+      {none && <p>There are no matches left to score.</p>}
+      <MatchLinks title="Being played" matches={live} />
+      <MatchLinks title="Not started" matches={upcoming} />
+      <MatchLinks title="Finished" matches={finished}>
+        Something wrong? You can correct these until an admin confirms the result.
+      </MatchLinks>
     </MessagePage>
+  );
+}
+
+function MatchLinks({
+  title,
+  matches,
+  children,
+}: {
+  title: string;
+  matches: MatchView[];
+  children?: string;
+}) {
+  if (matches.length === 0) return null;
+  return (
+    <section className="choose">
+      <h2>{title}</h2>
+      {children && <p>{children}</p>}
+      <ul className="match-list">
+        {matches.map((match) => {
+          const finished = match.status === 'finished';
+          const scores = match.innings.map(
+            (innings) => `${finished ? `${innings.team} ` : ''}${scoreText(innings)}`,
+          );
+          return (
+            <li key={match.id}>
+              <a href={`/score/${match.id}`} className={finished ? 'finished' : undefined}>
+                <strong>{match.teams.join(' v ')}</strong>
+                {scores.length > 0 && <span className="quiet">{scores.join(', ')}</span>}
+                {finished && <span className="quiet">{situationText(match)}</span>}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }

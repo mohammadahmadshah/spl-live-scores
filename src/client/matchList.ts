@@ -29,3 +29,9 @@ export function sortMatches(matches: readonly MatchView[], { group, team }: Filt
     finished: shown.filter((match) => match.status === 'finished').toReversed(),
   };
 }
+
+/** What a scorer can still change. Confirming a result closes its score. */
+export function matchesToScore(matches: readonly MatchView[]) {
+  const open = matches.filter((match) => !match.confirmed);
+  return sortMatches(open, { group: '', team: '' });
+}

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { type MatchRecord, matchView } from '../shared/match';
-import { filterQuery, readFilters, sortMatches } from './matchList';
+import { filterQuery, matchesToScore, readFilters, sortMatches } from './matchList';
 
 const match = (id: string, more: Partial<MatchRecord> = {}) =>
   matchView({
@@ -26,6 +26,14 @@ const matches = [
 
 test('live, upcoming by time, and the newest results first', () => {
   const { live, upcoming, finished } = sortMatches(matches, all);
+  expect(ids(live)).toEqual(['2']);
+  expect(ids(upcoming)).toEqual(['5', '4', '3']);
+  expect(ids(finished)).toEqual(['6', '1']);
+});
+
+test('a finished match stays in the list to score until an admin confirms it', () => {
+  const withConfirmed = [...matches, match('7', { noResult: true, confirmed: true })];
+  const { live, upcoming, finished } = matchesToScore(withConfirmed);
   expect(ids(live)).toEqual(['2']);
   expect(ids(upcoming)).toEqual(['5', '4', '3']);
   expect(ids(finished)).toEqual(['6', '1']);
