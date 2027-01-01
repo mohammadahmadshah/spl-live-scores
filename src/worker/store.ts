@@ -11,7 +11,15 @@ export type Author = { sourceId: number | null; name: string };
 
 export type SourceKind = 'scorer' | 'reader';
 export type SourceStatus = 'requested' | 'active' | 'off';
-export type Source = { id: number; kind: SourceKind; name: string; status: SourceStatus };
+export type Source = {
+  id: number;
+  kind: SourceKind;
+  name: string;
+  status: SourceStatus;
+  code: string;
+};
+/** The code comes from the hash, so it cannot be used to get in. */
+const SOURCE = 'id, kind, name, status, upper(substr(token_hash, 1, 4)) AS code';
 
 type MatchRow = {
   id: number;
@@ -307,7 +315,7 @@ export function createStore(db: Database) {
       const row = await db
         .prepare(
           `INSERT INTO sources (kind, name, token_hash, status, created_at)
-           VALUES (?, ?, ?, ?, ?) RETURNING id, kind, name, status`,
+           VALUES (?, ?, ?, ?, ?) RETURNING ${SOURCE}`,
         )
         .bind(kind, name, tokenHash, status, new Date().toISOString())
         .first<Source>();
@@ -317,7 +325,7 @@ export function createStore(db: Database) {
 
     async sourceByToken(tokenHash: string) {
       return db
-        .prepare('SELECT id, kind, name, status FROM sources WHERE token_hash = ?')
+        .prepare(`SELECT ${SOURCE} FROM sources WHERE token_hash = ?`)
         .bind(tokenHash)
         .first<Source>();
     },
@@ -331,18 +339,26 @@ export function createStore(db: Database) {
 
     async sources(): Promise<Source[]> {
       const { results } = await db
-        .prepare('SELECT id, kind, name, status FROM sources ORDER BY id DESC')
+        .prepare(`SELECT ${SOURCE} FROM sources ORDER BY id DESC`)
         .all<Source>();
       return results;
     },
 
-    /** Switching a source off also takes it off any match it was scoring. */
+    /**
+     * Switching a source off also takes it off any match it was scoring. A request that was never
+     * approved is deleted instead, so it cannot be mistaken for someone who was checked.
+     */
     async setSourceStatus(id: number, status: SourceStatus) {
+      if (!(await db.prepare('SELECT 1 FROM sources WHERE id = ?').bind(id).first())) {
+        throw new NotFound('This request or link no longer exists');
+      }
+      const off = [
+        db.prepare("DELETE FROM sources WHERE id = ? AND status = 'requested'").bind(id),
+        db.prepare('UPDATE matches SET controller = NULL WHERE controller = ?').bind(id),
+      ];
       await db.batch([
+        ...(status === 'off' ? off : []),
         db.prepare('UPDATE sources SET status = ? WHERE id = ?').bind(status, id),
-        ...(status === 'active'
-          ? []
-          : [db.prepare('UPDATE matches SET controller = NULL WHERE controller = ?').bind(id)]),
       ]);
     },
 

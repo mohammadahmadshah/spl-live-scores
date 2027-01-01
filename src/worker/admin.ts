@@ -12,7 +12,7 @@ import type {
 import { hash, newToken } from './access';
 import type { AppEnv } from './app';
 import { Conflict, Implausible, type Sender } from './entry';
-import { adminAction, fixtureInput, InputError, object, oneOf, teamInput, text } from './input';
+import { adminAction, fixtureInput, InputError, object, oneOf, teamInput, username } from './input';
 import { publish } from './live';
 import { matchId, readJson, roomsOf, visitor } from './request';
 import { createStore, NotFound } from './store';
@@ -201,7 +201,7 @@ export function adminRoutes() {
     const fields = object(await readJson(c.req.raw), 'Source');
     const kind = oneOf(fields.kind, 'Kind', ['scorer', 'reader'] as const);
     const token = newToken();
-    const name = text(fields.name, 'Name');
+    const name = username(fields.name);
     const source = await createStore(c.env.DB).addSource(kind, name, await hash(token), 'active');
     return c.json({ source, token });
   });

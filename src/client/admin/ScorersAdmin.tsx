@@ -25,9 +25,9 @@ export function ScorersAdmin({ sources, onChange }: Props) {
           <h2>Asking to score</h2>
           <p>
             They typed these names themselves, and could have typed someone else's. Ask each person
-            on SPL before you approve them.
+            on SPL for the code on their screen, and approve the request with that code.
           </p>
-          <List sources={waiting} onChange={onChange} />
+          <List sources={waiting} scorers={active} onChange={onChange} />
         </section>
       )}
       <section className="panel">
@@ -101,7 +101,9 @@ function NewLink({ added: { source, token } }: { added: Added }) {
   );
 }
 
-function List({ sources, onChange }: Props) {
+const sameName = (a: SourceView, b: SourceView) => a.name.toLowerCase() === b.name.toLowerCase();
+
+function List({ sources, scorers = [], onChange }: Props & { scorers?: SourceView[] }) {
   const { busy, error, run } = useAction();
   const set = (source: SourceView, status: 'active' | 'off') =>
     run(async () => {
@@ -118,7 +120,12 @@ function List({ sources, onChange }: Props) {
               <strong>{source.name}</strong>
               {source.kind === 'reader' && <span className="quiet"> Stream reader</span>}
               {source.status === 'requested' && (
-                <span className="quiet"> SPL username, not checked</span>
+                <span className="quiet">
+                  {' '}
+                  Code {source.code}, not checked.
+                  {scorers.some((scorer) => sameName(scorer, source)) &&
+                    ' Someone with this name can already score.'}
+                </span>
               )}
             </span>
             <span className="buttons">

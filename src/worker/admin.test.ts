@@ -381,9 +381,42 @@ test('asking to score takes an SPL username, never an email address', async () =
   expect((await ask()).body.error).toBe('SPL username is missing.');
   expect(await ask('sam@example.com')).toMatchObject({
     status: 400,
-    body: { error: 'That is an email address. Enter your SPL username instead.' },
+    body: { error: 'That is an email address. Enter an SPL username instead.' },
   });
-  expect((await ask('@sam_99')).status).toBe(200);
+  expect((await ask('sam @example.com')).status).toBe(400);
+  for (const name of ['@sam_99', '@sam.99']) expect((await ask(name)).status).toBe(200);
+});
+
+test('the admin cannot add a scorer by email address either', async () => {
+  const add = (name: string) => call('POST', '/api/admin/sources', { kind: 'scorer', name });
+  expect((await add('sam@example.com')).body.error).toContain('That is an email address');
+  expect((await add('sam')).status).toBe(200);
+});
+
+test('requests with the same name have different codes, for the person and for the admin', async () => {
+  const admin = cookie;
+  cookie = '';
+  type Asked = { source: SourceView; token: string };
+  const ask = async () => (await call<Asked>('POST', '/api/scorers', { name: 'Sam' })).body;
+  const [one, two] = [await ask(), await ask()];
+  expect(one.source.code).toMatch(/^[0-9A-F]{4}$/);
+  expect(one.source.code).not.toBe(two.source.code);
+  const link = { Authorization: `Bearer ${one.token}` };
+  expect((await call<SourceView>('GET', '/api/me', undefined, link)).body).toEqual(one.source);
+  cookie = admin;
+  const { sources } = (await call<AdminOverview>('GET', '/api/admin')).body;
+  expect(sources).toEqual([two.source, one.source]);
+});
+
+test('a declined request is gone, so it cannot be switched on later', async () => {
+  type Asked = { source: SourceView; token: string };
+  const { body } = await call<Asked>('POST', '/api/scorers', { name: 'Sam' });
+  const set = (status: string) => call('PUT', `/api/admin/sources/${body.source.id}`, { status });
+  expect((await set('off')).status).toBe(200);
+  expect((await call<AdminOverview>('GET', '/api/admin')).body.sources).toEqual([]);
+  expect((await set('active')).status).toBe(404);
+  const link = { Authorization: `Bearer ${body.token}` };
+  expect((await call('GET', '/api/me', undefined, link)).status).toBe(401);
 });
 
 test("the admin's correction holds until the match is released", async () => {
