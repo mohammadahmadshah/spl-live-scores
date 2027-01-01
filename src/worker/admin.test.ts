@@ -374,3 +374,32 @@ test("the admin's correction holds until the match is released", async () => {
   const { body: match } = await call<AdminMatch>('GET', '/api/admin/matches/1');
   expect(match.history.map((entry) => entry.madeBy)).toEqual(['Twitch', 'Admin', 'Twitch']);
 });
+
+test('an admin with a scorer link in the same browser still counts as the admin', async () => {
+  const added = await call<{ token: string }>('POST', '/api/admin/sources', {
+    kind: 'scorer',
+    name: 'Sam',
+  });
+  const link = { Authorization: `Bearer ${added.body.token}` };
+  await act({
+    type: 'result',
+    innings: [total('Blues', 142, 7, 120), total('Reds', 142, 7, 120)],
+  });
+  await act({ type: 'super-over', winner: 'Blues' });
+  const event = { type: 'set', runs: 141, wickets: 7, balls: 120, correction: true };
+  const fix = () =>
+    call('POST', '/api/matches/1/scores', { requestId: crypto.randomUUID(), event }, link);
+  const isAdmin = async () =>
+    (await call<ScoringResponse>('GET', '/api/scoring/1', undefined, link)).body.admin;
+  const name = async () => (await call<SourceView>('GET', '/api/me', undefined, link)).body.name;
+  const admin = cookie;
+  cookie = '';
+  expect(await name()).toBe('Sam');
+  expect(await isAdmin()).toBe(false);
+  expect((await fix()).status).toBe(409);
+  cookie = admin;
+  // The name that the score is saved under.
+  expect(await name()).toBe('Admin');
+  expect(await isAdmin()).toBe(true);
+  expect((await fix()).status).toBe(200);
+});

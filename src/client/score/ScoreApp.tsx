@@ -6,7 +6,7 @@ import { scoreText, situationText } from '../../shared/text';
 import type { SourceView } from '../../shared/updates';
 import { Field, Form } from '../form';
 import { matchesToScore } from '../matchList';
-import { MessagePage } from '../Page';
+import { MessagePage, SampleNotice } from '../Page';
 import { RequestError, request } from '../request';
 import { readToken, saveToken } from './access';
 import { ScorePage } from './ScorePage';
@@ -124,19 +124,19 @@ function Scorer({ token, onForget }: { token: string; onForget: () => void }) {
 }
 
 function ChooseMatch({ name }: { name: string }) {
-  const [matches, setMatches] = useState<MatchView[] | null>(null);
+  const [data, setData] = useState<MatchesResponse | null>(null);
   const [problem, setProblem] = useState('');
   useEffect(() => {
-    request<MatchesResponse>('GET', '/api/matches').then(
-      (answer) => setMatches(answer.matches),
-      (error: Error) => setProblem(error.message),
+    request<MatchesResponse>('GET', '/api/matches').then(setData, (error: Error) =>
+      setProblem(error.message),
     );
   }, []);
-  if (!matches) return <MessagePage title={problem || 'Loading'} />;
-  const { live, upcoming, finished } = matchesToScore(matches);
+  if (!data) return <MessagePage title={problem || 'Loading'} />;
+  const { live, upcoming, finished } = matchesToScore(data.matches);
   const none = live.length + upcoming.length + finished.length === 0;
   return (
     <MessagePage title="Which match are you watching?">
+      {data.sample && <SampleNotice />}
       <p>You are scoring as {name}.</p>
       {none && <p>There are no matches left to score.</p>}
       <MatchLinks title="Being played" matches={live} />
@@ -164,16 +164,14 @@ function MatchLinks({
       {children && <p>{children}</p>}
       <ul className="match-list">
         {matches.map((match) => {
-          const finished = match.status === 'finished';
-          const scores = match.innings.map(
-            (innings) => `${finished ? `${innings.team} ` : ''}${scoreText(innings)}`,
-          );
+          const decided = match.status === 'finished' || match.status === 'super-over';
+          const scores = match.innings.map((innings) => `${innings.team} ${scoreText(innings)}`);
           return (
             <li key={match.id}>
-              <a href={`/score/${match.id}`} className={finished ? 'finished' : undefined}>
+              <a href={`/score/${match.id}`} className={scores.length > 0 ? 'stacked' : undefined}>
                 <strong>{match.teams.join(' v ')}</strong>
                 {scores.length > 0 && <span className="quiet">{scores.join(', ')}</span>}
-                {finished && <span className="quiet">{situationText(match)}</span>}
+                {decided && <span className="quiet">{situationText(match)}</span>}
               </a>
             </li>
           );

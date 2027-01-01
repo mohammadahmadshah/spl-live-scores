@@ -31,12 +31,21 @@ test('live, upcoming by time, and the newest results first', () => {
   expect(ids(finished)).toEqual(['6', '1']);
 });
 
-test('a finished match stays in the list to score until an admin confirms it', () => {
-  const withConfirmed = [...matches, match('7', { noResult: true, confirmed: true })];
-  const { live, upcoming, finished } = matchesToScore(withConfirmed);
-  expect(ids(live)).toEqual(['2']);
+test('a finished match stays in the list to score until an admin has decided it', () => {
+  const innings = (second: number): MatchRecord['innings'] => [
+    { team: 'Reds', events: [{ type: 'set', runs: 150, wickets: 4, balls: 120 }] },
+    { team: 'Blues', events: [{ type: 'set', runs: second, wickets: 6, balls: 120 }] },
+  ];
+  const { live, upcoming, finished } = matchesToScore([
+    ...matches,
+    match('7', { innings: innings(140) }),
+    match('8', { innings: innings(140), confirmed: true }),
+    match('9', { innings: innings(150), superOverWinner: 'Reds' }),
+    match('10', { innings: innings(150) }),
+  ]);
+  expect(ids(live)).toEqual(['2', '10']);
   expect(ids(upcoming)).toEqual(['5', '4', '3']);
-  expect(ids(finished)).toEqual(['6', '1']);
+  expect(ids(finished)).toEqual(['7']);
 });
 
 test('filters by group and team', () => {

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import type { MatchResponse } from '../shared/api';
+import type { Change } from '../shared/history';
 import type { InningsEvent } from '../shared/scoring';
 import type { ScoreUpdate } from '../shared/updates';
 import { hash, newToken } from './access';
@@ -243,6 +244,82 @@ test('a wicket has to be possible on that ball', async () => {
   expect((await send(out('bowled'))).match.innings[0]).toMatchObject({ wickets: 2, balls: 2 });
   expect((await send(out('stumped', { extra: 'wide' }))).status).toBe(200);
   expect((await send(out())).status).toBe(200);
+});
+
+describe('taking over', () => {
+  const level = async () => {
+    const sam = await source('scorer', 'Sam');
+    await sam.send(set(150, 4, 120));
+    await sam.send(set(150, 6, 120), { team: 'Blues' });
+    return sam;
+  };
+  const decide = (change: Change) =>
+    store.change(1, { sourceId: null, name: 'Admin' }, () => [change]);
+
+  test('changes who scores and nothing else', async () => {
+    const sam = await source('scorer', 'Sam');
+    const ali = await source('scorer', 'Ali');
+    await sam.send({ type: 'ball', runs: 1 });
+    await sam.send({ type: 'ball', runs: 4 });
+    const before = await store.match(1);
+    expect((await ali.send({ type: 'take-over' })).status).toBe(409);
+    const { status } = await ali.send({ type: 'take-over' }, { takeOver: true });
+    expect(status).toBe(200);
+    expect(await store.scoredBy(1)).toMatchObject({ name: 'Ali' });
+    expect(await store.history(1)).toHaveLength(2);
+    expect((await store.match(1))?.updatedAt).toBe(before?.updatedAt);
+    // The first undo takes back a ball, not the take over.
+    expect((await ali.send({ type: 'undo' })).match.innings[0]).toMatchObject({ runs: 1 });
+  });
+
+  test('works before the first ball', async () => {
+    const ali = await source('scorer', 'Ali');
+    await ali.send({ type: 'take-over' }, { takeOver: true });
+    expect(await store.scoredBy(1)).toMatchObject({ name: 'Ali' });
+    expect((await store.match(1))?.status).toBe('upcoming');
+  });
+
+  test('a reader cannot', async () => {
+    const reader = await source('reader', 'Stream');
+    expect((await reader.send({ type: 'take-over' }, { takeOver: true })).status).toBe(409);
+  });
+
+  test('a super over that was decided keeps its winner', async () => {
+    const sam = await level();
+    await decide({ type: 'super-over', winner: 'b' });
+    const ali = await source('scorer', 'Ali');
+    for (const event of [
+      { type: 'take-over' },
+      { type: 'undo' },
+      set(150, 6, 120),
+    ] as ScoreUpdate['event'][]) {
+      expect((await ali.send(event, { takeOver: true, team: 'Blues' })).status).toBe(409);
+      expect((await sam.send(event, { team: 'Blues' })).status).toBe(409);
+    }
+    expect((await store.match(1))?.result).toMatchObject({ team: 'Blues', bySuperOver: true });
+  });
+
+  test('a no result is for the admin to change', async () => {
+    const sam = await source('scorer', 'Sam');
+    await sam.send({ type: 'ball', runs: 1 });
+    await decide({ type: 'no-result', value: true });
+    expect((await sam.send({ type: 'undo' })).error).toContain('admin');
+  });
+});
+
+test('undo does not remove an innings that was typed in', async () => {
+  const { send } = await source('scorer', 'Sam');
+  const innings = [
+    { team: 'a' as const, events: [set(150, 4, 120)] },
+    { team: 'b' as const, events: [set(140, 6, 120)] },
+  ];
+  await store.change(1, { sourceId: null, name: 'Admin' }, () => [{ type: 'result', innings }]);
+  expect((await send({ type: 'undo' })).error).toContain('typed in');
+  expect((await store.match(1))?.innings).toHaveLength(2);
+  // A correction on top of it can be taken back.
+  await send(set(145, 6, 120, { correction: true }), { team: 'Blues' });
+  const { match } = await send({ type: 'undo' });
+  expect(match.innings[1]).toMatchObject({ runs: 140 });
 });
 
 test('a confirmed result is closed', async () => {

@@ -170,7 +170,10 @@ export function scoreUpdate(value: unknown): ScoreUpdate {
     requestId: text(fields.requestId, 'Request', 64),
     innings: optional(fields.innings, (entry) => (whole(entry, 'Innings', 2, 1) === 1 ? 1 : 2)),
     team: optional(fields.team, (entry) => text(entry, 'Team')),
-    event: event.type === 'undo' ? { type: 'undo' } : inningsEvent(event),
+    event:
+      event.type === 'undo' || event.type === 'take-over'
+        ? { type: event.type }
+        : inningsEvent(event),
     takeOver: optional(fields.takeOver, (entry) => flag(entry, 'Take over')),
   };
 }

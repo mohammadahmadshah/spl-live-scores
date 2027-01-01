@@ -11,7 +11,8 @@ export type ScoreUpdate = {
   innings?: 1 | 2;
   /** The side batting. Needed for the first update of a match. */
   team?: string;
-  event: InningsEvent | { type: 'undo' };
+  /** `take-over` only changes who is scoring, so it needs `takeOver` and leaves the score alone. */
+  event: InningsEvent | { type: 'undo' } | { type: 'take-over' };
   /** Take the match over from whoever is scoring it. */
   takeOver?: boolean;
 };
@@ -26,6 +27,8 @@ export type SourceView = {
 /** What the scoring page and the admin need to know about a match. */
 export type ScoringResponse = {
   sample: boolean;
+  /** Whether the admin is asking, who may also change a score that is closed to scorers. */
+  admin: boolean;
   match: MatchView;
   /** Null when nobody has taken the match over. */
   scoredBy: { name: string; you: boolean } | null;

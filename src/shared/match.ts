@@ -40,6 +40,8 @@ export type MatchRecord = {
   confirmed?: boolean;
   /** The totals were typed in after the match, so there is no ball by ball. */
   enteredAfter?: boolean;
+  /** Nothing was scored after those totals, so there is no last ball. */
+  endsTypedIn?: boolean;
   /** ISO time. Only when the admin has set one. */
   startsAt?: string;
   /** ISO time of the last score change. */
@@ -328,6 +330,18 @@ export function matchView(record: MatchRecord, now: Date = new Date()): MatchVie
     updatedAt: record.updatedAt ?? null,
     secondsSinceUpdate: secondsSince(record.updatedAt, now),
   };
+}
+
+/** Why only an admin can change the score, or null while a scorer still can. */
+export function closedBecause(
+  view: Pick<MatchView, 'confirmed' | 'noResult' | 'result'>,
+): string | null {
+  if (view.confirmed) return 'The result is confirmed, so only an admin can change it.';
+  if (view.noResult) return 'This is marked as no result, so only an admin can change it.';
+  if (view.result && 'bySuperOver' in view.result) {
+    return 'The super over is decided, so only an admin can change the score.';
+  }
+  return null;
 }
 
 /** Up to here a score is as good as live. A ball and its replay take less than this. */
