@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { afterBall, type Crease } from '../../shared/crease';
-import { closedBecause, type MatchView, overNumber } from '../../shared/match';
+import { closedBecause, type InningsView, type MatchView, overNumber } from '../../shared/match';
 import {
   BALLS_PER_OVER,
   type BallEvent,
@@ -8,6 +8,7 @@ import {
   formatOvers,
   parseOvers,
   possibleDismissals,
+  type Total,
 } from '../../shared/scoring';
 import { parseStream } from '../../shared/streams';
 import { ballText, opponentOf, scoreText, situationText } from '../../shared/text';
@@ -19,6 +20,8 @@ import { Players, WicketPad } from './Players';
 import { useScoring, withWaiting } from './useScoring';
 
 const RUNS = [0, 1, 2, 3, 4, 6];
+/** Rare. The game sometimes counts a boundary as 7, 8 or 9. */
+const RARE_RUNS = [5, 7, 8, 9];
 const EXTRAS: [Extra, string][] = [
   ['wide', 'Wide'],
   ['no-ball', 'No ball'],
@@ -99,6 +102,7 @@ function Scoring({
   // Balls that have not arrived yet already say who is batting.
   const [battingFirst, setBattingFirst] = useState(waiting[0]?.team ?? null);
   const [extra, setExtra] = useState<Extra | null>(null);
+  const [rare, setRare] = useState(false);
   const [wicket, setWicket] = useState(false);
   const [setting, setSetting] = useState(false);
 
@@ -108,7 +112,9 @@ function Scoring({
   const team = isSecond && first ? opponentOf(match, first.team) : (first?.team ?? battingFirst);
   const [creases, setCreases] = useState(() => readCreases(match.id, isSecond, team));
   const target = isSecond ? (match.target ?? undefined) : undefined;
-  const now = withWaiting(saved, waiting, { overs: match.overs, target });
+  const innings = isSecond ? 2 : 1;
+  const mine = waiting.filter((update) => (update.innings ?? innings) === innings);
+  const now = withWaiting(saved, mine, { overs: match.overs, target });
   const crease = creases.at(-1) ?? NOBODY;
   // Balls that were refused never happened, so nobody changed ends.
   const handled = useRef<typeof refused>(null);
@@ -125,7 +131,6 @@ function Scoring({
   );
   const someoneElse = scoredBy && !scoredBy.you ? scoredBy.name : null;
   const closed = closedBecause(match);
-  const innings = isSecond ? 2 : 1;
 
   if (closed && (!admin || !team)) {
     return (
@@ -179,7 +184,7 @@ function Scoring({
       ...(out && {
         wicket: true,
         howOut: out.howOut,
-        out: out.partner ? named(crease.partner) : undefined,
+        ...(out.partner && { partnerOut: true, out: named(crease.partner) }),
       }),
       batter: named(crease.striker),
       bowler: named(crease.bowler),
@@ -187,6 +192,7 @@ function Scoring({
     setCreases((old) => [...old, afterBall(crease, event, now.balls)]);
     send({ innings, team, event });
     setExtra(null);
+    setRare(false);
     setWicket(false);
   }
 
@@ -287,17 +293,38 @@ function Scoring({
                       </p>
                     )}
                     <div className="pad-runs">
-                      {RUNS.map((runs) => (
+                      {(rare ? RARE_RUNS : RUNS).map((runs) => (
                         <button
                           key={runs}
                           type="button"
-                          className={runs >= 4 ? 'pad-run big' : 'pad-run'}
+                          className={runs === 4 || runs === 6 ? 'pad-run big' : 'pad-run'}
                           onClick={() => tap(runs)}
                         >
                           {runs}
                         </button>
                       ))}
+                      {!rare && (
+                        <button
+                          type="button"
+                          className="pad-run"
+                          aria-label="5 or more"
+                          onClick={() => setRare(true)}
+                        >
+                          5+
+                        </button>
+                      )}
                     </div>
+                    {rare && (
+                      <>
+                        <p className="quiet">
+                          The game sometimes counts a boundary as 7, 8 or 9. Tap what its total went
+                          up by.
+                        </p>
+                        <button type="button" className="pad-cancel" onClick={() => setRare(false)}>
+                          Back to 0 to 6
+                        </button>
+                      </>
+                    )}
                   </>
                 )}
                 <p className="quiet">
@@ -368,10 +395,18 @@ function Scoring({
           {setting && (
             <SetScore
               now={now}
+              team={team}
+              before={isSecond ? first : undefined}
               overs={match.overs}
-              onSave={(event) => {
-                setCreases((old) => [...old, crease]);
-                send({ innings, team, event });
+              onSave={(event, earlier) => {
+                // Undo takes back one of these for each event. Before the first ball of the chase,
+                // it takes back the innings before.
+                if (isSecond && first && !second && earlier) {
+                  const old = readCreases(match.id, false, first.team);
+                  saveCreases(match.id, false, first.team, [...old, old.at(-1) ?? NOBODY]);
+                } else setCreases((old) => [...old, crease]);
+                if (earlier && first) send({ innings: 1, team: first.team, event });
+                else send({ innings, team, event });
                 setSetting(false);
               }}
             />
@@ -392,26 +427,43 @@ function Scoring({
           )}
         </>
       )}
+      <a className="to-match" href={`/match/${match.id}`}>
+        See the match page
+      </a>
     </div>
   );
 }
 
 function SetScore({
   now,
+  team,
+  before,
   overs: allOvers,
   onSave,
 }: {
-  now: { runs: number; wickets: number; balls: number };
+  now: Total;
+  team: string;
+  /** The innings before this one, which can still be corrected. */
+  before: InningsView | undefined;
   overs: number;
   onSave: (
     event:
       | { type: 'set'; runs: number; wickets: number; balls: number; correction: true }
       | { type: 'end' },
+    earlier: boolean,
   ) => void;
 }) {
+  const [earlier, setEarlier] = useState(false);
   const [runs, setRuns] = useState(String(now.runs));
   const [wickets, setWickets] = useState(String(now.wickets));
   const [overs, setOvers] = useState(formatOvers(now.balls));
+  const choose = (next: boolean) => {
+    const score = next && before ? before : now;
+    setEarlier(next);
+    setRuns(String(score.runs));
+    setWickets(String(score.wickets));
+    setOvers(formatOvers(score.balls));
+  };
   const fields = [
     ['Runs', runs, setRuns, '\\d+'],
     ['Wickets', wickets, setWickets, '10|\\d'],
@@ -422,15 +474,32 @@ function SetScore({
       <Form
         submit="Save the score"
         onSubmit={async () =>
-          onSave({
-            type: 'set',
-            runs: Number(runs),
-            wickets: Number(wickets),
-            balls: parseOvers(overs),
-            correction: true,
-          })
+          onSave(
+            {
+              type: 'set',
+              runs: Number(runs),
+              wickets: Number(wickets),
+              balls: parseOvers(overs),
+              correction: true,
+            },
+            earlier,
+          )
         }
       >
+        {before && (
+          <Field label="Innings">
+            {(id) => (
+              <select
+                id={id}
+                value={earlier ? 'earlier' : 'now'}
+                onChange={(event) => choose(event.target.value === 'earlier')}
+              >
+                <option value="now">{team}</option>
+                <option value="earlier">{before.team}</option>
+              </select>
+            )}
+          </Field>
+        )}
         <div className="three">
           {fields.map(([label, value, set, pattern]) => (
             <Field key={label} label={label}>
@@ -449,8 +518,12 @@ function SetScore({
           ))}
         </div>
       </Form>
-      {now.balls > 0 && (
-        <button type="button" className="button plain" onClick={() => onSave({ type: 'end' })}>
+      {now.balls > 0 && !earlier && (
+        <button
+          type="button"
+          className="button plain"
+          onClick={() => onSave({ type: 'end' }, false)}
+        >
           {now.balls >= allOvers * BALLS_PER_OVER - 1
             ? 'The innings is over'
             : 'All out, the innings is over'}

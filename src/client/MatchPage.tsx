@@ -177,7 +177,11 @@ function MatchBody({ match, age }: { match: MatchView; age: number | null }) {
           </section>
         )}
         {match.noResult && !current && (
-          <p className="panel">This match had no result. Both teams share the points.</p>
+          <p className="panel">
+            This match had no result.
+            {(match.stage === 'group' || match.stage === 'super-8') &&
+              ' Both teams share the points.'}
+          </p>
         )}
         {watching && match.status !== 'finished' && <StreamPlayer match={match} team={watching} />}
         <OverChart match={match} />

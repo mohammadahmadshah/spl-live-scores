@@ -27,3 +27,11 @@ test('a wicket leaves a place for the next batter', () => {
   const runOut = ball(0, { wicket: true, out: 'B', howOut: 'run out' });
   expect(afterBall(start, runOut, 0)).toMatchObject({ striker: 'A', partner: '' });
 });
+
+test('the batter at the other end can be run out without a name', () => {
+  const runOut = ball(0, { wicket: true, partnerOut: true, howOut: 'run out' });
+  expect(afterBall({ ...start, partner: '' }, runOut, 0)).toMatchObject({
+    striker: 'A',
+    partner: '',
+  });
+});

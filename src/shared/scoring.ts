@@ -19,6 +19,8 @@ export type BallEvent = {
   bowler?: string;
   /** Who was out, when it was not the batter facing. */
   out?: string;
+  /** The batter at the other end was out. `out` says who, if that is known. */
+  partnerOut?: boolean;
   howOut?: string;
 };
 

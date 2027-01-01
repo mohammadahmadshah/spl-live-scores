@@ -7,7 +7,7 @@ export type Crease = { striker: string; partner: string; bowler: string };
 export function afterBall(crease: Crease, ball: BallEvent, ballsBefore: number): Crease {
   let { striker, partner, bowler } = crease;
   if (ball.wicket) {
-    if (ball.out && ball.out === partner) partner = '';
+    if (ball.partnerOut || (ball.out && ball.out === partner)) partner = '';
     else striker = '';
   }
   // Four and six are hit, not run, and both are even anyway.

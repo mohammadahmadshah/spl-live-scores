@@ -134,8 +134,17 @@
 
 .pad-runs {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 8px;
+}
+
+/* 0 to 3 on one row, 4, 6 and 5+ on the next. */
+.pad .pad-runs .pad-run {
+  grid-column: span 4;
+}
+
+.pad .pad-runs .pad-run:nth-child(-n + 4) {
+  grid-column: span 3;
 }
 
 .pad .pad-run {
@@ -265,5 +274,13 @@
 
 /* Inside a page the notice lines up with the text around it. */
 .message .notice {
+  padding-inline: 20px;
+}
+
+.to-match {
+  display: flex;
+  align-items: center;
+  align-self: flex-start;
+  min-height: 48px;
   padding-inline: 20px;
 }

@@ -90,7 +90,7 @@ export function scorecard(events: readonly InningsEvent[], rules: InningsRules):
       }
       if (event.wicket && event.howOut !== 'run out') entry.wickets = add(entry.wickets, 1);
     }
-    const out = event.wicket && (event.out ?? event.batter);
+    const out = event.wicket && (event.out ?? (event.partnerOut ? undefined : event.batter));
     if (out) Object.assign(batter(out), { out: true, howOut: event.howOut });
   }
 

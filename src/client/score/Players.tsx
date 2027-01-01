@@ -114,9 +114,9 @@ export function WicketPad({
   return (
     <>
       <h2>Run out. How many runs were completed?</h2>
-      {crease.striker && crease.partner && (
+      {(crease.striker || crease.partner) && (
         <div className="pad-how two-wide">
-          {[crease.striker, crease.partner].map((name, i) => (
+          {[crease.striker || 'Batter facing', crease.partner || 'Other batter'].map((name, i) => (
             <button
               key={name}
               type="button"
