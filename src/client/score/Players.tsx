@@ -1,7 +1,7 @@
-import { useState } from 'react';
-import type { Crease } from '../../shared/crease';
+import { type ReactNode, useState } from 'react';
+import type { Crease, Place } from '../../shared/crease';
 import type { Dismissal } from '../../shared/scoring';
-import { Field } from '../form';
+import { Field, Form } from '../form';
 
 const PLACES = [
   ['striker', 'Batting'],
@@ -9,19 +9,101 @@ const PLACES = [
   ['bowler', 'Bowling'],
 ] as const;
 
-/** Optional. With the names, the scorecard fills in by itself. */
-export function Players({
-  crease,
-  batting,
-  bowling,
-  onChange,
-}: {
+type Props = {
   crease: Crease;
   batting: string[];
   bowling: string[];
   onChange: (crease: Crease) => void;
+};
+
+/** Before the first ball. Leaving it out costs nothing but the scorecard. */
+export function Openers({
+  onStart,
+  onSkip,
+  children,
+  ...props
+}: Props & { onStart: () => void; onSkip: () => void; children?: ReactNode }) {
+  return (
+    <section className="panel players">
+      <h2>Who starts?</h2>
+      <p className="quiet">
+        With the names, the scorecard fills in by itself. You are asked again when a new batter or
+        bowler comes on.
+      </p>
+      <Names {...props} />
+      <button
+        type="button"
+        className="button"
+        disabled={!Object.values(props.crease).some(Boolean)}
+        onClick={onStart}
+      >
+        Start scoring
+      </button>
+      <button type="button" className="button plain" onClick={onSkip}>
+        Score without names
+      </button>
+      {children}
+    </section>
+  );
+}
+
+const QUESTIONS: Record<Place, string> = {
+  striker: 'Who is the next batter?',
+  partner: 'Who is the next batter?',
+  bowler: 'Who bowls this over?',
+};
+
+/** One tap for the player who just came on. */
+export function NextPlayer({
+  place,
+  names,
+  onName,
+  onSkip,
+}: {
+  place: Place;
+  names: string[];
+  onName: (name: string) => void;
+  onSkip: () => void;
 }) {
-  const started = Object.values(crease).some(Boolean);
+  const [typed, setTyped] = useState('');
+  return (
+    <section className="pad" aria-label={QUESTIONS[place]}>
+      <h2>{QUESTIONS[place]}</h2>
+      {names.length > 0 ? (
+        <div className="pad-how">
+          {names.map((name) => (
+            <button key={name} type="button" onClick={() => onName(name)}>
+              {name}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <Form submit="Save" onSubmit={async () => onName(typed.trim())}>
+          <Field label="Name">
+            {(id) => (
+              <input
+                id={id}
+                required
+                pattern=".*\S.*"
+                maxLength={40}
+                autoComplete="off"
+                value={typed}
+                onChange={(event) => setTyped(event.target.value)}
+              />
+            )}
+          </Field>
+        </Form>
+      )}
+      <button type="button" className="pad-cancel" onClick={onSkip}>
+        Skip
+      </button>
+    </section>
+  );
+}
+
+/** Optional, and for putting a wrong name right. */
+export function Players(props: Props) {
+  const started = Object.values(props.crease).some(Boolean);
   return (
     <details className="panel players" open={started || undefined}>
       <summary>
@@ -31,6 +113,15 @@ export function Players({
         Not needed for the score. With the names, the scorecard fills in too. The batters change
         ends by themselves.
       </p>
+      <Names {...props} />
+    </details>
+  );
+}
+
+function Names({ crease, batting, bowling, onChange }: Props) {
+  const started = Object.values(crease).some(Boolean);
+  return (
+    <>
       {PLACES.map(([place, label]) => {
         const squad = place === 'bowler' ? bowling : batting;
         const taken = place === 'striker' ? crease.partner : crease.striker;
@@ -65,7 +156,7 @@ export function Players({
           </Field>
         );
       })}
-    </details>
+    </>
   );
 }
 

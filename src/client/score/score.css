@@ -193,7 +193,10 @@
   color: #fff;
 }
 
-.pad .pad-cancel {
+.scoring .pad-cancel {
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
   min-height: 48px;
   border: 0;
   background: none;

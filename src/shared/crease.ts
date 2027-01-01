@@ -18,3 +18,32 @@ export function afterBall(crease: Crease, ball: BallEvent, ballsBefore: number):
   }
   return { striker, partner, bowler };
 }
+
+export type Place = keyof Crease;
+
+/**
+ * Who to ask the scorer about next, and the players it can be. Nobody while no name has been given.
+ * `creases` is who was there after each ball, newest last.
+ */
+export function nextToName(
+  creases: readonly Crease[],
+  batting: readonly string[],
+  bowling: readonly string[],
+  out: readonly string[],
+  skipped: readonly Place[] = [],
+): { place: Place; names: string[] } | null {
+  const now = creases.at(-1);
+  if (!now || !creases.some((crease) => Object.values(crease).some(Boolean))) return null;
+  const place = (['striker', 'partner', 'bowler'] as const).find(
+    (entry) => !now[entry] && !skipped.includes(entry),
+  );
+  if (!place) return null;
+  const before = creases.at(-2);
+  // Nobody bowls two overs in a row.
+  if (place === 'bowler') {
+    return { place, names: bowling.filter((name) => name !== before?.bowler) };
+  }
+  // The batter who just left may not be marked as out yet.
+  const gone = [...out, now.striker, now.partner, before?.striker, before?.partner];
+  return { place, names: batting.filter((name) => !gone.includes(name)) };
+}
