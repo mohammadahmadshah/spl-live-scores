@@ -1,5 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
-import { afterBall, type Crease, isNamed, nextToName, rename, whoLeft } from '../../shared/crease';
+import {
+  afterBall,
+  type Crease,
+  isNamed,
+  nextToName,
+  rename,
+  whoLeft,
+  without,
+} from '../../shared/crease';
 import { closedBecause, type InningsView, type MatchView, overNumber } from '../../shared/match';
 import {
   BALLS_PER_OVER,
@@ -118,12 +126,13 @@ function Scoring({
   const crease = creases.at(-1) ?? NOBODY;
   const nothingYet = !saved && mine.length === 0;
   const { batting = [], bowling = [] } = saved?.card ?? {};
+  const hasNames = batting.length + bowling.length > 0;
   /**
    * Names are asked for before the first ball, and then as players come on. Someone who joins later
    * is asked too, if the match has names.
    */
   const [starting, setStarting] = useState(
-    () => !creases.some(isNamed) && (nothingYet || batting.length + bowling.length > 0),
+    () => !creases.some(isNamed) && (nothingYet || hasNames),
   );
   // Balls that were refused never happened, so nobody changed ends.
   const handled = useRef<typeof refused>(null);
@@ -201,7 +210,7 @@ function Scoring({
   ];
   // Without a squad, whoever bowled before can be chosen again.
   const bowled = [...bowling.map(({ name }) => name), ...creases.map((entry) => entry.bowler)];
-  const bowlers = squad[1].length > 0 ? squad[1] : [...new Set(bowled)].filter(Boolean);
+  const bowlers = squad[1].length > 0 ? squad[1] : bowled;
   const next = nextToName(creases, squad[0], bowlers, out);
   const change = (crease: Crease) => setCreases((old) => rename(old, crease));
   /** The answer to a question. Any other question stays. */
@@ -283,7 +292,12 @@ function Scoring({
           <button
             type="button"
             className="button"
-            onClick={() => send({ takeOver: true, event: { type: 'take-over' } })}
+            onClick={() => {
+              // Whoever was there when this page last scored may be out by now.
+              setCreases([NOBODY]);
+              setStarting(nothingYet || hasNames);
+              send({ takeOver: true, event: { type: 'take-over' } });
+            }}
           >
             Take over
           </button>
@@ -304,7 +318,7 @@ function Scoring({
             <Openers
               late={!nothingYet}
               crease={crease}
-              batting={squad[0]}
+              batting={without(squad[0], out)}
               bowling={squad[1]}
               onChange={change}
               onStart={() => setStarting(false)}

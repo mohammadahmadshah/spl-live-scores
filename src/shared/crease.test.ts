@@ -85,6 +85,23 @@ describe('who the scorer is asked about', () => {
     });
   });
 
+  test('the same player typed with a space or other capitals is listed once, or left out', () => {
+    const typed = { striker: 'ann ', partner: 'Bea', bowler: 'Zed ' };
+    expect(
+      nextToName([typed, { ...typed, bowler: '' }], [], ['Zed', 'Yan', 'yan ', ' '], []),
+    ).toEqual({ place: 'bowler', names: ['Yan'] });
+    const out = nextToName(
+      [typed, { ...typed, partner: '' }],
+      ['Ann', 'Bea', 'Cat', 'Dee'],
+      [],
+      ['DEE'],
+    );
+    expect(out).toEqual({ place: 'partner', names: ['Cat'] });
+    // Two people, though a scorecard with initials would show them the same.
+    const khans = ['Ahmed Khan', 'Asif Khan'];
+    expect(nextToName([typed, { ...typed, bowler: '' }], [], khans, [])?.names).toEqual(khans);
+  });
+
   test('a skipped place again only once somebody new comes on there', () => {
     const skipped: Crease = {
       striker: 'A',

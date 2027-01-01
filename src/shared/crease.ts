@@ -66,6 +66,19 @@ export function rename(creases: readonly Crease[], next: Crease): Crease[] {
   return [...creases.slice(0, -1), withSkipped(next, skipped)];
 }
 
+const sameKey = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
+
+/** Each player once, without these. A space or a capital does not make someone else of a player. */
+export function without(names: readonly string[], gone: readonly (string | undefined)[]): string[] {
+  const seen = new Set(['', ...gone.map((name) => sameKey(name ?? ''))]);
+  return names.flatMap((name) => {
+    const key = sameKey(name);
+    if (seen.has(key)) return [];
+    seen.add(key);
+    return [name.trim()];
+  });
+}
+
 /**
  * Who to ask the scorer about next, and the players it can be. Nobody while no name has been given.
  * `creases` is who was there after each ball, newest last.
@@ -83,10 +96,10 @@ export function nextToName(
   if (place === 'bowler') {
     // Nobody bowls two overs in a row. Setting the score between overs changes nothing about that.
     const last = creases.findLast((crease) => crease.bowler || crease.skipped?.includes('bowler'));
-    return { place, names: bowling.filter((name) => name !== last?.bowler) };
+    return { place, names: without(bowling, [last?.bowler]) };
   }
   // The batter who just left may not be marked as out yet.
   const before = creases.at(-2);
   const gone = [...out, now.striker, now.partner, before?.striker, before?.partner];
-  return { place, names: batting.filter((name) => !gone.includes(name)) };
+  return { place, names: without(batting, gone) };
 }
