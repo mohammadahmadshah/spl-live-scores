@@ -133,6 +133,14 @@ test('teams and fixtures', async () => {
   expect((await call('GET', '/api/matches/1')).status).toBe(404);
 });
 
+test('saving a team that does not exist says so', async () => {
+  const team = { name: 'Golds', group: 'A', squad: [] };
+  expect(await call('PUT', '/api/admin/teams/99', team)).toMatchObject({
+    status: 404,
+    body: { error: 'Team not found' },
+  });
+});
+
 describe('a match and its teams stay in one group', () => {
   const played = [total('Reds', 150, 4, 120), total('Blues', 90, 10, 80)];
   const groups = async () => {

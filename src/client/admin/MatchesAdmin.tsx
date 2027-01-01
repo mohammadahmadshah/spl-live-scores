@@ -2,7 +2,7 @@ import { useState } from 'react';
 import type { MatchesResponse } from '../../shared/api';
 import type { MatchView } from '../../shared/match';
 import { scoreText, situationText } from '../../shared/text';
-import { roundName } from '../../shared/tournament';
+import { countedMatches, roundName } from '../../shared/tournament';
 import type { TeamView } from '../../shared/updates';
 import { request } from '../request';
 import { useApi } from '../useApi';
@@ -29,6 +29,7 @@ export function MatchesAdmin({ teams }: { teams: TeamView[] }) {
     }),
   });
   const [adding, setAdding] = useState(false);
+  const counted = countedMatches(teams, data?.matches ?? []);
   return (
     <>
       <div className="admin-heading">
@@ -58,27 +59,48 @@ export function MatchesAdmin({ teams }: { teams: TeamView[] }) {
         </section>
       )}
       {!data && <p>{failed ? 'The matches could not be loaded.' : 'Loading'}</p>}
-      {data &&
-        SECTIONS.map(([title, belongs]) => {
-          const matches = data.matches.filter(belongs);
-          return (
-            matches.length > 0 && (
-              <section key={title}>
-                <h2>{title}</h2>
-                <ul className="admin-list">
-                  {matches.map((match) => (
-                    <li key={match.id}>
-                      <a href={`/admin/match/${match.id}`}>
-                        <strong>{match.teams.join(' v ')}</strong>
-                        <span className="quiet">{stateOf(match)}</span>
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )
-          );
-        })}
+      {data && (
+        <>
+          <MatchLinks
+            title="Left out of the table"
+            matches={data.matches.filter((match) => !counted.includes(match))}
+          >
+            These are group matches, but their teams are not both in that group. Put the teams in
+            the right group, or delete the match.
+          </MatchLinks>
+          {SECTIONS.map(([title, belongs]) => (
+            <MatchLinks key={title} title={title} matches={counted.filter(belongs)} />
+          ))}
+        </>
+      )}
     </>
+  );
+}
+
+function MatchLinks({
+  title,
+  matches,
+  children,
+}: {
+  title: string;
+  matches: MatchView[];
+  children?: string;
+}) {
+  if (matches.length === 0) return null;
+  return (
+    <section>
+      <h2>{title}</h2>
+      {children && <p>{children}</p>}
+      <ul className="admin-list">
+        {matches.map((match) => (
+          <li key={match.id}>
+            <a href={`/admin/match/${match.id}`}>
+              <strong>{match.teams.join(' v ')}</strong>
+              <span className="quiet">{stateOf(match)}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
