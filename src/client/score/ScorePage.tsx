@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { afterBall, type Crease, nextToName } from '../../shared/crease';
+import { afterBall, type Crease, isNamed, nextToName, rename, whoLeft } from '../../shared/crease';
 import { closedBecause, type InningsView, type MatchView, overNumber } from '../../shared/match';
 import {
   BALLS_PER_OVER,
@@ -105,10 +105,6 @@ function Scoring({
   const [rare, setRare] = useState(false);
   const [wicket, setWicket] = useState(false);
   const [setting, setSetting] = useState(false);
-  /** Names are asked for before the first ball, and then as players come on. */
-  const [starting, setStarting] = useState(true);
-  /** A skipped batter is asked for again after the next wicket, a skipped bowler in the next over. */
-  const [skipped, setSkipped] = useState<{ batter?: number; bowler?: number }>({});
 
   const [first, second] = match.innings;
   const isSecond = isSecondInnings(match);
@@ -120,6 +116,15 @@ function Scoring({
   const mine = waiting.filter((update) => (update.innings ?? innings) === innings);
   const now = withWaiting(saved, mine, { overs: match.overs, target });
   const crease = creases.at(-1) ?? NOBODY;
+  const nothingYet = !saved && mine.length === 0;
+  const { batting = [], bowling = [] } = saved?.card ?? {};
+  /**
+   * Names are asked for before the first ball, and then as players come on. Someone who joins later
+   * is asked too, if the match has names.
+   */
+  const [starting, setStarting] = useState(
+    () => !creases.some(isNamed) && (nothingYet || batting.length + bowling.length > 0),
+  );
   // Balls that were refused never happened, so nobody changed ends.
   const handled = useRef<typeof refused>(null);
   const restore = useRef(() => {});
@@ -189,16 +194,18 @@ function Scoring({
 
   const over = now.end !== null || match.status === 'finished' || match.status === 'super-over';
   const squad = team === match.teams[0] ? squads : ([squads[1], squads[0]] as const);
-  const named = (name: string) => name || undefined;
-  const nothingYet = !saved && mine.length === 0;
-  const isOut = saved?.card?.batting.filter((entry) => entry.out).map(({ name }) => name) ?? [];
-  const overIndex = Math.floor(now.balls / BALLS_PER_OVER);
-  const next = nextToName(creases, ...squad, isOut, [
-    ...(skipped.batter === now.wickets ? (['striker', 'partner'] as const) : []),
-    ...(skipped.bowler === overIndex ? (['bowler'] as const) : []),
-  ]);
-  const skipForNow = () => setSkipped({ batter: now.wickets, bowler: overIndex });
-  const rename = (crease: Crease) => setCreases((old) => [...old.slice(0, -1), crease]);
+  const named = (name: string) => name.trim() || undefined;
+  const out = [
+    ...batting.filter((entry) => entry.out).map(({ name }) => name),
+    ...mine.flatMap(({ event }) => (event.type === 'ball' ? whoLeft(event) : [])),
+  ];
+  // Without a squad, whoever bowled before can be chosen again.
+  const bowled = [...bowling.map(({ name }) => name), ...creases.map((entry) => entry.bowler)];
+  const bowlers = squad[1].length > 0 ? squad[1] : [...new Set(bowled)].filter(Boolean);
+  const next = nextToName(creases, squad[0], bowlers, out);
+  const change = (crease: Crease) => setCreases((old) => rename(old, crease));
+  /** The answer to a question. Any other question stays. */
+  const answer = (crease: Crease) => setCreases((old) => [...old.slice(0, -1), crease]);
   const notBattingFirst = match.innings.length === 0 && waiting.length === 0 && (
     <button
       type="button"
@@ -293,18 +300,16 @@ function Scoring({
               <h2>{situationText(match) ?? 'The innings is over'}</h2>
               <p>{whatNow(match)}</p>
             </section>
-          ) : nothingYet && starting ? (
+          ) : starting ? (
             <Openers
+              late={!nothingYet}
               crease={crease}
               batting={squad[0]}
               bowling={squad[1]}
-              onChange={rename}
-              onStart={() => {
-                skipForNow();
-                setStarting(false);
-              }}
+              onChange={change}
+              onStart={() => setStarting(false)}
               onSkip={() => {
-                rename(NOBODY);
+                answer(NOBODY);
                 setStarting(false);
               }}
             >
@@ -312,20 +317,11 @@ function Scoring({
             </Openers>
           ) : next ? (
             <NextPlayer
-              key={next.place}
+              key={`${next.place}-${creases.length}`}
               {...next}
-              onName={(name) => {
-                rename({ ...crease, [next.place]: name });
-                // One question for each wicket, also when the other batter has no name.
-                if (next.place !== 'bowler') setSkipped((old) => ({ ...old, batter: now.wickets }));
-              }}
-              onSkip={() =>
-                setSkipped((old) =>
-                  next.place === 'bowler'
-                    ? { ...old, bowler: overIndex }
-                    : { ...old, batter: now.wickets },
-                )
-              }
+              typing={squad[next.place === 'bowler' ? 1 : 0].length === 0}
+              onName={(name) => answer({ ...crease, [next.place]: name })}
+              onSkip={() => answer({ ...crease, skipped: [...(crease.skipped ?? []), next.place] })}
             />
           ) : (
             <>
@@ -476,16 +472,8 @@ function Scoring({
               }}
             />
           )}
-          {!over && !(nothingYet && starting) && (
-            <Players
-              crease={crease}
-              batting={squad[0]}
-              bowling={squad[1]}
-              onChange={(next) => {
-                rename(next);
-                skipForNow();
-              }}
-            />
+          {!over && !starting && (
+            <Players crease={crease} batting={squad[0]} bowling={squad[1]} onChange={change} />
           )}
           {stream && (
             <a className="stream-link" href={stream.url} target="_blank" rel="noreferrer">

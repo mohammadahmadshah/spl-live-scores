@@ -1,5 +1,5 @@
 import { type ReactNode, useState } from 'react';
-import type { Crease, Place } from '../../shared/crease';
+import { type Crease, isNamed, type Place } from '../../shared/crease';
 import type { Dismissal } from '../../shared/scoring';
 import { Field, Form } from '../form';
 
@@ -16,27 +16,23 @@ type Props = {
   onChange: (crease: Crease) => void;
 };
 
-/** Before the first ball. Leaving it out costs nothing but the scorecard. */
+/** Before the first ball, or when joining later. Leaving it out costs nothing but the scorecard. */
 export function Openers({
+  late,
   onStart,
   onSkip,
   children,
   ...props
-}: Props & { onStart: () => void; onSkip: () => void; children?: ReactNode }) {
+}: Props & { late: boolean; onStart: () => void; onSkip: () => void; children?: ReactNode }) {
   return (
     <section className="panel players">
-      <h2>Who starts?</h2>
+      <h2>{late ? 'Who is playing now?' : 'Who starts?'}</h2>
       <p className="quiet">
         With the names, the scorecard fills in by itself. You are asked again when a new batter or
         bowler comes on.
       </p>
       <Names {...props} />
-      <button
-        type="button"
-        className="button"
-        disabled={!Object.values(props.crease).some(Boolean)}
-        onClick={onStart}
-      >
+      <button type="button" className="button" disabled={!isNamed(props.crease)} onClick={onStart}>
         Start scoring
       </button>
       <button type="button" className="button plain" onClick={onSkip}>
@@ -57,11 +53,14 @@ const QUESTIONS: Record<Place, string> = {
 export function NextPlayer({
   place,
   names,
+  typing,
   onName,
   onSkip,
 }: {
   place: Place;
   names: string[];
+  /** There is no squad, so the names are only the ones typed before. */
+  typing: boolean;
   onName: (name: string) => void;
   onSkip: () => void;
 }) {
@@ -69,7 +68,7 @@ export function NextPlayer({
   return (
     <section className="pad" aria-label={QUESTIONS[place]}>
       <h2>{QUESTIONS[place]}</h2>
-      {names.length > 0 ? (
+      {names.length > 0 && (
         <div className="pad-how">
           {names.map((name) => (
             <button key={name} type="button" onClick={() => onName(name)}>
@@ -77,9 +76,10 @@ export function NextPlayer({
             </button>
           ))}
         </div>
-      ) : (
+      )}
+      {typing && (
         <Form submit="Save" onSubmit={async () => onName(typed.trim())}>
-          <Field label="Name">
+          <Field label={names.length > 0 ? 'Somebody else' : 'Name'}>
             {(id) => (
               <input
                 id={id}
@@ -103,7 +103,7 @@ export function NextPlayer({
 
 /** Optional, and for putting a wrong name right. */
 export function Players(props: Props) {
-  const started = Object.values(props.crease).some(Boolean);
+  const started = isNamed(props.crease);
   return (
     <details className="panel players" open={started || undefined}>
       <summary>
@@ -119,7 +119,7 @@ export function Players(props: Props) {
 }
 
 function Names({ crease, batting, bowling, onChange }: Props) {
-  const started = Object.values(crease).some(Boolean);
+  const started = isNamed(crease);
   return (
     <>
       {PLACES.map(([place, label]) => {
