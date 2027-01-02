@@ -23,7 +23,7 @@ import {
 import { roundName } from '../shared/tournament';
 import { OverChart } from './OverChart';
 import { Footer, MessagePage, SampleNotice, SiteBar } from './Page';
-import { ScorecardPanel } from './ScorecardPanel';
+import { Scorecard } from './Scorecard';
 import { teamStyle } from './teams';
 import { ageOf, useApi, useSecondsSince } from './useApi';
 
@@ -100,19 +100,19 @@ function MatchHeader({ match, age }: { match: MatchView; age: number | null }) {
   const lead = match.result?.team ?? current.team;
   const main = match.innings.find((innings) => innings.team === lead) ?? current;
   const other = match.innings.find((innings) => innings !== main);
+  const otherInnings = other && (
+    <p className="other-innings" style={teamStyle(other.team)}>
+      <span>{other.team}</span>
+      <span>
+        <strong>{scoreText(other)}</strong> in {formatOvers(other.balls).replace('.0', '')} overs
+      </span>
+    </p>
+  );
   return (
     <header className="score-header" style={teamStyle(main.team)}>
       <div className="score-top">
         <SiteBar />
-        {other && (
-          <p className="other-innings" style={teamStyle(other.team)}>
-            <span>{other.team}</span>
-            <span>
-              <strong>{scoreText(other)}</strong> in {formatOvers(other.balls).replace('.0', '')}{' '}
-              overs
-            </span>
-          </p>
-        )}
+        {other === first && otherInnings}
       </div>
       <div className="score-main">
         <div className="score-team">
@@ -134,6 +134,7 @@ function MatchHeader({ match, age }: { match: MatchView; age: number | null }) {
           <p className="score-age">Score from {ageText(age)}</p>
         )}
       </div>
+      {other === second && otherInnings}
       {stale && age !== null && (
         <p className="notice" role="status">
           Last updated {ageText(age)}. The match may have moved on.
@@ -185,11 +186,12 @@ function MatchBody({ match, age }: { match: MatchView; age: number | null }) {
         )}
         {watching && match.status !== 'finished' && <StreamPlayer match={match} team={watching} />}
         <OverChart match={match} />
-        {match.innings.toReversed().map((innings) => (
-          <ScorecardPanel
+        {match.innings.map((innings) => (
+          <InningsPanel
             key={innings.team}
             innings={innings}
             bowlers={opponentOf(match, innings.team)}
+            playing={match.status !== 'finished' && innings === current}
           />
         ))}
         {(playing || match.status === 'innings-break') && !match.innings.some(isNamed) && (
@@ -197,9 +199,6 @@ function MatchBody({ match, age }: { match: MatchView; age: number | null }) {
             The scorer has not named any players yet. The scorecard appears here once they do.
           </p>
         )}
-        {match.innings.toReversed().map((innings) => (
-          <EarlierOvers key={innings.team} innings={innings} open={innings === current} />
-        ))}
       </div>
       <div className="match-side">
         {(match.status === 'finished' || match.status === 'super-over') && (
@@ -377,12 +376,41 @@ function ballKind(ball: BallEvent) {
   return ballText(ball).length > 2 ? `${kind} small` : kind;
 }
 
-function EarlierOvers({ innings, open }: { innings: InningsView; open: boolean }) {
+/** One innings under a bar in the team's colour: the scorecard and every over. */
+function InningsPanel({
+  innings,
+  bowlers,
+  playing,
+}: {
+  innings: InningsView;
+  bowlers: string;
+  playing: boolean;
+}) {
+  // Only the first value counts, so nothing closes by itself while somebody is reading.
+  const [open] = useState(playing);
+  const named = isNamed(innings);
+  if (!named && innings.overs.length === 0) return null;
+  return (
+    <details className="innings" open={open} style={teamStyle(innings.team)}>
+      <summary>
+        <h2>{innings.team}</h2>
+        <span>
+          <strong>{scoreText(innings)}</strong> ({formatOvers(innings.balls)})
+        </span>
+      </summary>
+      {named && <Scorecard innings={innings} bowlers={bowlers} />}
+      <Overs innings={innings} startsOpen={playing || !named} />
+    </details>
+  );
+}
+
+function Overs({ innings, startsOpen }: { innings: InningsView; startsOpen: boolean }) {
+  const [open] = useState(startsOpen);
   if (innings.overs.length === 0) return null;
   return (
-    <details className="panel earlier" open={open} style={teamStyle(innings.team)}>
+    <details className="panel earlier" open={open}>
       <summary>
-        <h2>{innings.team}, over by over</h2>
+        <h3>Over by over</h3>
       </summary>
       <table>
         <thead>
