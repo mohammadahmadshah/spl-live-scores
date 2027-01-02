@@ -379,7 +379,7 @@ function Scoring({
                         <button
                           key={runs}
                           type="button"
-                          className={runs === 4 || runs === 6 ? 'pad-run big' : 'pad-run'}
+                          className={`pad-run ${ballColour({ type: 'ball', runs })}`}
                           onClick={() => tap(runs)}
                         >
                           {runs}
@@ -423,6 +423,7 @@ function Scoring({
                     <button
                       key={key}
                       type="button"
+                      className={ballColour({ type: 'ball', runs: 0, extra: key })}
                       aria-pressed={extra === key}
                       onClick={() => setExtra(extra === key ? null : key)}
                     >
@@ -432,7 +433,11 @@ function Scoring({
                 </div>
                 {notBattingFirst}
                 {!wicket && (
-                  <button type="button" className="pad-wicket" onClick={() => setWicket(true)}>
+                  <button
+                    type="button"
+                    className="pad-wicket ball-wicket"
+                    onClick={() => setWicket(true)}
+                  >
                     Wicket
                   </button>
                 )}

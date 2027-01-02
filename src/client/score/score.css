@@ -153,12 +153,7 @@
   font-weight: 700;
 }
 
-.pad .pad-run.big {
-  background: var(--team);
-  color: #fff;
-}
-
-.pad .pad-run:active {
+.pad .pad-runs .pad-run:active {
   background: var(--gold);
   color: var(--on-gold);
 }
@@ -221,9 +216,9 @@
 }
 
 .pad .pad-extras button[aria-pressed="true"] {
-  border-color: var(--gold);
-  background: var(--gold);
-  color: var(--on-gold);
+  border-color: var(--ink);
+  background: var(--ink);
+  color: #fff;
 }
 
 .scoring-tools {
