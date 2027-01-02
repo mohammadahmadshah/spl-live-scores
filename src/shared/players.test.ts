@@ -14,5 +14,6 @@ test('last names, with an initial for team mates who share one', () => {
   expect(short('Nitish Kumar')).toBe('N Kumar');
   expect(short('Shadley van Schalkwyk')).toBe('van Schalkwyk');
   expect(short('Ravi')).toBe('Ravi');
+  expect(short('Kumar')).toBe('Kumar');
   expect(short('S. VAN SCHALKWYK')).toBe('VAN SCHALKWYK');
 });

@@ -84,7 +84,7 @@ export function createApp() {
     } satisfies StatsResponse);
   });
 
-  app.get('/api/players/:team/:name', async (c) => {
+  app.get('/api/players/:team/:name{.+}', async (c) => {
     const store = createStore(c.env.DB);
     const [sample, teams, matches] = await Promise.all([
       store.isSample(),

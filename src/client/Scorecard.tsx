@@ -1,6 +1,6 @@
 import type { InningsView } from '../shared/match';
 import { type BattingEntry, type BowlingEntry, runRate } from '../shared/scoring';
-import { dismissalText, oversText } from '../shared/text';
+import { dismissal, oversText } from '../shared/text';
 import { PlayerLink } from './PlayerLink';
 
 const strikeRate = ({ runs, balls }: BattingEntry) =>
@@ -12,17 +12,27 @@ const economyText = ({ runs, balls }: BowlingEntry) =>
 type Short = (name: string) => string;
 
 /** Nothing for a batter whose wicket may have been missed. */
-function battingText(batter: BattingEntry, { card, end }: InningsView, short: Short) {
-  if (batter.out) {
-    const { bowler, fielder } = batter;
-    return dismissalText({
-      ...batter,
-      bowler: bowler && short(bowler),
-      fielder: fielder && short(fielder),
-    });
-  }
-  if (!end) return 'batting';
-  return card?.complete ? 'not out' : null;
+function HowOut({
+  batter,
+  innings: { card, end },
+  bowlers,
+  short,
+}: {
+  batter: BattingEntry;
+  innings: InningsView;
+  bowlers: string;
+  short: Short;
+}) {
+  if (!batter.out) return !end ? 'batting' : card?.complete ? 'not out' : null;
+  return dismissal(batter).map((part) =>
+    typeof part === 'string' ? (
+      part
+    ) : (
+      <PlayerLink key={part.player} team={bowlers} name={part.player}>
+        {short(part.player)}
+      </PlayerLink>
+    ),
+  );
 }
 
 /** Batting and bowling for one innings. */
@@ -65,7 +75,9 @@ export function Scorecard({
               <tr key={batter.name}>
                 <th scope="row">
                   <PlayerLink team={team} name={batter.name} />
-                  <span className="quiet">{battingText(batter, innings, short)}</span>
+                  <span className="quiet">
+                    <HowOut batter={batter} innings={innings} bowlers={bowlers} short={short} />
+                  </span>
                 </th>
                 <td className="main-figure">{batter.runs ?? '-'}</td>
                 <td>{batter.balls ?? '-'}</td>

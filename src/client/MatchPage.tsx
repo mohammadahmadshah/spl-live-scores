@@ -6,6 +6,7 @@ import {
   freshness,
   type InningsView,
   type MatchView,
+  namesOf,
   overNumber,
   topPlayers,
 } from '../shared/match';
@@ -24,6 +25,7 @@ import {
 } from '../shared/text';
 import { roundName } from '../shared/tournament';
 import { ballColour } from './ball';
+import { useKeptOpen, useKeptPlace } from './keptPlace';
 import { OverChart } from './OverChart';
 import { Footer, MessagePage, SampleNotice, SiteBar } from './Page';
 import { PlayerLink } from './PlayerLink';
@@ -160,15 +162,6 @@ function StatusLabel({ match, trust }: { match: MatchView; trust: Freshness }) {
   return <span className="label">{text}</span>;
 }
 
-/** Shortens the names of one side. A name that was typed in may not be in the squad. */
-function shortNamesOf(match: MatchView, squads: MatchResponse['squads'], team: string) {
-  const seen = match.innings.flatMap(({ team: batting, card }) =>
-    (batting === team ? (card?.batting ?? []) : (card?.bowling ?? [])).map(({ name }) => name),
-  );
-  const squad = squads[team === match.teams[0] ? 0 : 1];
-  return shortNames([...squad, ...seen]);
-}
-
 function MatchBody({
   match,
   squads,
@@ -178,7 +171,9 @@ function MatchBody({
   squads: MatchResponse['squads'];
   age: number | null;
 }) {
-  const shorten = (team: string) => shortNamesOf(match, squads, team);
+  const shorten = (team: string) =>
+    shortNames([...squads[team === match.teams[0] ? 0 : 1], ...namesOf(match, team)]);
+  const keepPlace = useKeptPlace();
   const current = match.innings.at(-1);
   const playing = match.status === 'live';
   // At the break, the next side to bat is the one to watch.
@@ -186,7 +181,11 @@ function MatchBody({
     current && (match.status === 'innings-break' ? opponentOf(match, current.team) : current.team);
 
   return (
-    <main className="match-body" style={current && teamStyle(current.team)}>
+    <main
+      className="match-body"
+      style={current && teamStyle(current.team)}
+      onClickCapture={keepPlace}
+    >
       <div className="match-main">
         {match.status === 'upcoming' && (
           <section className="panel">
@@ -452,11 +451,11 @@ function InningsPanel({
   playing: boolean;
 }) {
   // Only the first value counts, so nothing closes by itself while somebody is reading.
-  const [open] = useState(playing);
+  const kept = useKeptOpen(innings.team, playing);
   const named = isNamed(innings);
   if (!named && innings.overs.length === 0) return null;
   return (
-    <details className="innings" open={open} style={teamStyle(innings.team)}>
+    <details className="innings" {...kept} style={teamStyle(innings.team)}>
       <summary>
         <h2>{innings.team}</h2>
         <span>
@@ -470,10 +469,10 @@ function InningsPanel({
 }
 
 function Overs({ innings, startsOpen }: { innings: InningsView; startsOpen: boolean }) {
-  const [open] = useState(startsOpen);
+  const kept = useKeptOpen(`${innings.team} overs`, startsOpen);
   if (innings.overs.length === 0) return null;
   return (
-    <details className="panel earlier" open={open}>
+    <details className="panel earlier" {...kept}>
       <summary>
         <h3>Over by over</h3>
       </summary>

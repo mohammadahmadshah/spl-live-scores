@@ -194,3 +194,17 @@ test('nobody is called not out on a card that may have missed his wicket', () =>
     matches: [{ notOut: false }],
   });
 });
+
+test('a player page lists the newest match first and adds the matches up', () => {
+  const played = (id: string, runs: number, updatedAt: string) => ({
+    ...match(total(120, 1, { batting: [bat('A', runs, 20)] }), total(90, 5)),
+    id,
+    updatedAt,
+  });
+  const page = playerPage({ name: 'Reds', squad: [] }, 'A', [
+    played('1', 10, '2027-01-01T10:00:00Z'),
+    played('2', 30, '2027-01-02T10:00:00Z'),
+  ]);
+  expect(page?.matches.map((entry) => entry.match.id)).toEqual(['2', '1']);
+  expect(page?.batting).toMatchObject({ runs: 40, highest: 30, average: 20 });
+});
