@@ -43,31 +43,40 @@ export function Openers({
   );
 }
 
-const QUESTIONS: Record<Place, string> = {
+export const QUESTIONS: Record<Place, string> = {
   striker: 'Who is the next batter?',
   partner: 'Who is the next batter?',
   bowler: 'Who bowls this over?',
 };
 
-/** One tap for the player who just came on. */
+/** Who helped get the batter out. */
+export const FIELDER_QUESTIONS: Partial<Record<Dismissal, string>> = {
+  caught: 'Who took the catch?',
+  stumped: 'Who made the stumping?',
+  'run out': 'Who ran the batter out?',
+};
+
+/** One tap for the player who just came on, or who took a catch. */
 export function NextPlayer({
-  place,
+  question,
   names,
   typing,
   onName,
   onSkip,
+  children,
 }: {
-  place: Place;
+  question: string;
   names: string[];
   /** There is no squad, so the names are only the ones typed before. */
   typing: boolean;
   onName: (name: string) => void;
   onSkip: () => void;
+  children?: ReactNode;
 }) {
   const [typed, setTyped] = useState('');
   return (
-    <section className="pad" aria-label={QUESTIONS[place]}>
-      <h2>{QUESTIONS[place]}</h2>
+    <section className="pad" aria-label={question}>
+      <h2>{question}</h2>
       {names.length > 0 && (
         <div className="pad-how">
           {names.map((name) => (
@@ -97,6 +106,7 @@ export function NextPlayer({
       <button type="button" className="pad-cancel" onClick={onSkip}>
         Skip
       </button>
+      {children}
     </section>
   );
 }
@@ -160,7 +170,9 @@ function Names({ crease, batting, bowling, onChange }: Props) {
   );
 }
 
-/** How the wicket fell. Everything but a run out is saved with one more tap. */
+export type Wicket = { howOut?: Dismissal; partner?: boolean; runs: number };
+
+/** How the wicket fell. A run out also needs the runs, and who was out. */
 export function WicketPad({
   crease,
   possible,
@@ -169,7 +181,7 @@ export function WicketPad({
 }: {
   crease: Crease;
   possible: readonly Dismissal[];
-  onSave: (wicket: { howOut?: Dismissal; partner?: boolean; runs: number }) => void;
+  onSave: (wicket: Wicket) => void;
   onCancel: () => void;
 }) {
   // Nothing to choose from: only a run out is possible.

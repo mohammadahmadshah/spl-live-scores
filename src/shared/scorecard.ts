@@ -93,7 +93,11 @@ export function scorecard(events: readonly InningsEvent[], rules: InningsRules):
       if (event.wicket && event.howOut !== 'run out') entry.wickets = add(entry.wickets, 1);
     }
     const out = event.wicket && (event.out ?? (event.partnerOut ? undefined : event.batter));
-    if (out) Object.assign(batter(out), { out: true, howOut: event.howOut });
+    if (out) {
+      const { howOut, fielder } = event;
+      const credited = howOut && howOut !== 'run out' ? event.bowler : undefined;
+      Object.assign(batter(out), { out: true, howOut, bowler: credited, fielder });
+    }
   }
 
   function onReading(event: SetEvent) {

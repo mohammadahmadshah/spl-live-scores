@@ -278,3 +278,20 @@ test('the best players leave out unknown figures, and an unknown number loses a 
   expect(batters.map(({ name }) => name)).toEqual(['D', 'C', 'B']);
   expect(bowlers.map(({ name }) => name)).toEqual(['Y', 'X']);
 });
+
+test("the bowler and the fielder get the squad's spelling", () => {
+  const out = ball(0, {
+    wicket: true,
+    howOut: 'caught',
+    batter: 'A',
+    bowler: 'Z. X',
+    fielder: 'Y. W',
+  });
+  const view = matchView(
+    record({
+      innings: [{ team: 'Reds', events: [out] }],
+      squads: [[], ['Zed X', 'Yan W']],
+    }),
+  );
+  expect(view.innings[0]?.card?.batting[0]).toMatchObject({ bowler: 'Zed X', fielder: 'Yan W' });
+});

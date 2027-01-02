@@ -5,6 +5,7 @@ import {
   ageText,
   ballText,
   comparisonText,
+  dismissalText,
   overText,
   scoreText,
   shareText,
@@ -122,4 +123,33 @@ test('the sides are compared only during the chase', () => {
   expect(heading(...total(12, 0, '1'), ...total(151, 2, '18'))).toEqual(plain);
   expect(heading(...total(12, 0, '1'), ...total(120, 10, '18'))).toEqual(plain);
   expect(heading(...total(12, 0, '1'), ...total(150, 10, '18'))).toEqual(plain);
+});
+
+test('a dismissal says who took the wicket', () => {
+  const out = (howOut?: string, more = {}) =>
+    dismissalText({
+      name: 'A',
+      runs: 1,
+      balls: 1,
+      fours: 0,
+      sixes: 0,
+      out: true,
+      howOut,
+      ...more,
+    });
+  const both = { bowler: 'Z. Quick', fielder: 'Y. Slip' };
+  expect(out('bowled', both)).toBe('b Z. Quick');
+  expect(out('caught', both)).toBe('c Y. Slip b Z. Quick');
+  expect(out('caught', { bowler: 'Z. Quick', fielder: 'Z. Quick' })).toBe('c & b Z. Quick');
+  expect(out('caught', { bowler: 'Z. Quick', fielder: 'z quick' })).toBe('c & b Z. Quick');
+  expect(out('caught', { bowler: 'Z. Quick' })).toBe('caught b Z. Quick');
+  expect(out('stumped', both)).toBe('st Y. Slip b Z. Quick');
+  expect(out('lbw', { bowler: 'Z. Quick' })).toBe('lbw b Z. Quick');
+  expect(out('run out', { fielder: 'Y. Slip' })).toBe('run out (Y. Slip)');
+  expect([out('bowled'), out('caught'), out('run out'), out()]).toEqual([
+    'bowled',
+    'caught',
+    'run out',
+    'out',
+  ]);
 });

@@ -69,7 +69,8 @@ function named(balls: BallEvent[], batting: string[], bowling: string[]): BallEv
   let next = 2;
   return balls.map((ball, i) => {
     const bowler = bowling[6 + (Math.floor(i / BALLS_PER_OVER) % 5)];
-    const event = { ...ball, batter: striker, bowler, ...(ball.wicket && { howOut: 'caught' }) };
+    const how = { howOut: 'caught', fielder: bowling[i % bowling.length] };
+    const event = { ...ball, batter: striker, bowler, ...(ball.wicket && how) };
     if (ball.wicket) striker = batting[next++] ?? '';
     const overEnds = (i + 1) % BALLS_PER_OVER === 0;
     if ((ball.runs % 2 === 1) !== overEnds) [striker, partner] = [partner, striker];

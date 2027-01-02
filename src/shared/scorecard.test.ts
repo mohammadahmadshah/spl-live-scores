@@ -40,7 +40,16 @@ describe('ball by ball', () => {
       T20,
     );
     expect(card.batting).toEqual([
-      { name: 'A. One', runs: 10, balls: 4, fours: 1, sixes: 1, out: true, howOut: 'bowled' },
+      {
+        name: 'A. One',
+        runs: 10,
+        balls: 4,
+        fours: 1,
+        sixes: 1,
+        out: true,
+        howOut: 'bowled',
+        bowler: 'Z. Quick',
+      },
       { name: 'B. Two', runs: 1, balls: 1, fours: 0, sixes: 0, out: false },
       { name: 'C. Three', runs: 0, balls: 0, fours: 0, sixes: 0, out: true, howOut: 'run out' },
     ]);
@@ -350,4 +359,15 @@ test('a boundary counted as 7, 8 or 9 could have been a four or a six', () => {
     { overs: 20 },
   );
   expect(batting[0]).toMatchObject({ runs: 12, balls: 2, fours: null, sixes: null });
+});
+
+test('a wicket keeps its bowler and fielder, but a run out has no bowler', () => {
+  const wicket = (batter: string, howOut?: string) =>
+    ball(0, { batter, bowler: 'Z. Quick', fielder: 'Y. Slip', wicket: true, howOut });
+  const { batting } = scorecard([wicket('A', 'caught'), wicket('B', 'run out'), wicket('C')], T20);
+  expect(batting.map(({ bowler, fielder }) => [bowler, fielder])).toEqual([
+    ['Z. Quick', 'Y. Slip'],
+    [undefined, 'Y. Slip'],
+    [undefined, 'Y. Slip'],
+  ]);
 });

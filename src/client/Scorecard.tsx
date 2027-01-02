@@ -1,6 +1,6 @@
 import type { InningsView } from '../shared/match';
 import { type BattingEntry, type BowlingEntry, runRate } from '../shared/scoring';
-import { oversText } from '../shared/text';
+import { dismissalText, oversText } from '../shared/text';
 
 const strikeRate = ({ runs, balls }: BattingEntry) =>
   runs === null || !balls ? '-' : ((runs / balls) * 100).toFixed(1);
@@ -9,8 +9,8 @@ const economyText = ({ runs, balls }: BowlingEntry) =>
   (runs === null || balls === null ? null : runRate(runs, balls))?.toFixed(2) ?? '-';
 
 /** Nothing for a batter whose wicket may have been missed. */
-function battingText({ out, howOut }: BattingEntry, { card, end }: InningsView) {
-  if (out) return howOut ?? 'out';
+function battingText(batter: BattingEntry, { card, end }: InningsView) {
+  if (batter.out) return dismissalText(batter);
   if (!end) return 'batting';
   return card?.complete ? 'not out' : null;
 }
