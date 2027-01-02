@@ -4,6 +4,7 @@
   --ground: #eef1f5;
   --line: #e3e7ee;
   --chip: #e6eaf1;
+  --wicket: #c0271d;
   /* Only for what is live and for warnings. */
   --gold: #f5b91c;
   --on-gold: #1a1300;
@@ -329,14 +330,28 @@ a {
   font-weight: 700;
 }
 
-.ball.boundary {
-  background: var(--team);
+/* The same for every team, so no ball looks like another in some team's colour. */
+:is(li, span).ball-four {
+  background: #1666b0;
   color: #fff;
 }
 
-.ball.wicket {
-  background: var(--ink);
+:is(li, span).ball-six {
+  background: #6d28a8;
   color: #fff;
+}
+
+:is(li, span).ball-wicket {
+  background: var(--wicket);
+  color: #fff;
+}
+
+:is(li, span).ball-wide {
+  background: #bfe5df;
+}
+
+:is(li, span).ball-no-ball {
+  background: #ffd3a6;
 }
 
 .ball.small {
@@ -418,7 +433,7 @@ a {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--ink);
+  background: var(--wicket);
 }
 
 .overs {
@@ -596,16 +611,6 @@ a {
   height: 26px;
   padding: 0 3px;
   font-weight: 600;
-}
-
-.over-balls .boundary {
-  background: var(--team);
-  color: #fff;
-}
-
-.over-balls .wicket {
-  background: var(--ink);
-  color: #fff;
 }
 
 .over-balls .small {

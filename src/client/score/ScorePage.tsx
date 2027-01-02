@@ -14,7 +14,6 @@ import {
   type BallEvent,
   type Extra,
   formatOvers,
-  isBoundary,
   parseOvers,
   possibleDismissals,
   type Total,
@@ -22,6 +21,7 @@ import {
 import { parseStream } from '../../shared/streams';
 import { ballText, opponentOf, scoreText, situationText } from '../../shared/text';
 import type { ScoringResponse } from '../../shared/updates';
+import { ballColour } from '../ball';
 import { Field, Form } from '../form';
 import { MessagePage, SampleNotice } from '../Page';
 import { teamStyle } from '../teams';
@@ -346,18 +346,11 @@ function Scoring({
             <>
               <section className="scoring-over" aria-label={`Over ${overNumber(now)}`}>
                 {chips.length === 0 && <span className="quiet">Over {overNumber(now)}</span>}
-                {chips.map((ball, i) => {
-                  const kind = ball.wicket
-                    ? 'chip wicket'
-                    : isBoundary(ball)
-                      ? 'chip boundary'
-                      : 'chip';
-                  return (
-                    <span key={`${i}-${ballText(ball)}`} className={kind}>
-                      {ballText(ball)}
-                    </span>
-                  );
-                })}
+                {chips.map((ball, i) => (
+                  <span key={`${i}-${ballText(ball)}`} className={`chip ${ballColour(ball)}`}>
+                    {ballText(ball)}
+                  </span>
+                ))}
               </section>
               {freeHit && (
                 <p className="free-hit" role="status">
