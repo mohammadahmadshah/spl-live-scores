@@ -1,4 +1,5 @@
 import type { InningsView, MatchView } from './match';
+import { playerKey } from './players';
 import { type BallEvent, type BattingEntry, formatOvers, isLegal } from './scoring';
 import { roundName } from './tournament';
 
@@ -36,7 +37,9 @@ export function dismissalText({ howOut, bowler, fielder }: BattingEntry): string
       return by.trim() || 'bowled';
     case 'caught':
       if (!fielder) return `caught${by}`;
-      return fielder === bowler ? `c & b ${bowler}` : `c ${fielder}${by}`;
+      return bowler && playerKey(fielder) === playerKey(bowler)
+        ? `c & b ${bowler}`
+        : `c ${fielder}${by}`;
     case 'stumped':
       return fielder ? `st ${fielder}${by}` : `stumped${by}`;
     case 'lbw':

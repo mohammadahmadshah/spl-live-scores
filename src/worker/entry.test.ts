@@ -231,6 +231,17 @@ test('a run out at the other end is saved that way', async () => {
   expect(match.innings[0]?.card?.batting).toMatchObject([{ name: 'A', out: false }]);
 });
 
+test('a wicket is saved with its bowler and fielder, on a ball and on a typed in card', async () => {
+  const { send } = await source('scorer', 'Sam');
+  const caught = { howOut: 'caught', bowler: 'Z', fielder: 'Y' };
+  const ball = await send({ type: 'ball', runs: 0, wicket: true, batter: 'A', ...caught });
+  expect(ball.match.innings[0]?.card?.batting).toMatchObject([{ name: 'A', ...caught }]);
+  const typed = { ...caught, fielder: 'X' };
+  const batting = [{ name: 'A', runs: 0, balls: 1, fours: 0, sixes: 0, out: true, ...typed }];
+  const card = await send({ type: 'card', batting, bowling: [], complete: false });
+  expect(card.match.innings[0]?.card?.batting).toMatchObject([{ name: 'A', ...typed }]);
+});
+
 test('the first innings can be corrected during the second', async () => {
   const { send } = await source('scorer', 'Sam');
   await send(set(150, 4, 120));

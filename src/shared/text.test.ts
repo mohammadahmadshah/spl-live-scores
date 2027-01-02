@@ -141,6 +141,7 @@ test('a dismissal says who took the wicket', () => {
   expect(out('bowled', both)).toBe('b Z. Quick');
   expect(out('caught', both)).toBe('c Y. Slip b Z. Quick');
   expect(out('caught', { bowler: 'Z. Quick', fielder: 'Z. Quick' })).toBe('c & b Z. Quick');
+  expect(out('caught', { bowler: 'Z. Quick', fielder: 'z quick' })).toBe('c & b Z. Quick');
   expect(out('caught', { bowler: 'Z. Quick' })).toBe('caught b Z. Quick');
   expect(out('stumped', both)).toBe('st Y. Slip b Z. Quick');
   expect(out('lbw', { bowler: 'Z. Quick' })).toBe('lbw b Z. Quick');

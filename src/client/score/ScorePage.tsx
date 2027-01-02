@@ -225,7 +225,9 @@ function Scoring({
   ];
   // Without a squad, whoever bowled before can be chosen again.
   const bowled = [...bowling.map(({ name }) => name), ...creases.map((entry) => entry.bowler)];
+  const caught = batting.flatMap(({ fielder }) => fielder ?? []);
   const bowlers = squad[1].length > 0 ? squad[1] : bowled;
+  const fielders = [...bowlers, ...(squad[1].length > 0 ? [] : caught)];
   const next = nextToName(creases, squad[0], bowlers, out);
   const change = (crease: Crease) => setCreases((old) => rename(old, crease));
   /** The answer to a question. Any other question stays. */
@@ -260,6 +262,11 @@ function Scoring({
     };
     setCreases((old) => [...old, afterBall(crease, event, now.balls)]);
     send({ innings, team, event });
+    clearPad();
+  }
+
+  /** Drops a half entered ball. The score may have moved past it, and it must not count twice. */
+  function clearPad() {
     setExtra(null);
     setRare(false);
     setWicket(false);
@@ -318,6 +325,7 @@ function Scoring({
             className="button"
             onClick={() => {
               // Whoever was there when this page last scored may be out by now.
+              clearPad();
               setCreases([NOBODY]);
               setStarting(nothingYet || hasNames);
               send({ takeOver: true, event: { type: 'take-over' } });
@@ -367,7 +375,7 @@ function Scoring({
               key="fielder"
               question={FIELDER_QUESTIONS[fielding.howOut] ?? ''}
               // The bowler can take a catch or run someone out, but not make a stumping.
-              names={without(bowlers, fielding.howOut === 'stumped' ? [crease.bowler] : [])}
+              names={without(fielders, fielding.howOut === 'stumped' ? [crease.bowler] : [])}
               typing={squad[1].length === 0}
               onName={(fielder) => tap(fielding.runs, { ...fielding, fielder })}
               onSkip={() => tap(fielding.runs, fielding)}
@@ -490,7 +498,7 @@ function Scoring({
               type="button"
               disabled={waiting.length > 0 || match.innings.length === 0}
               onClick={() => {
-                setFielding(null);
+                clearPad();
                 // Before the first ball of the chase, this takes back the last one of the innings
                 // before it.
                 if (isSecond && first && !second) {
@@ -517,6 +525,7 @@ function Scoring({
               before={isSecond ? first : undefined}
               overs={match.overs}
               onSave={(event, earlier) => {
+                clearPad();
                 // Undo takes back one of these for each event. Before the first ball of the chase,
                 // it takes back the innings before.
                 if (isSecond && first && !second && mine.length === 0 && earlier) {
