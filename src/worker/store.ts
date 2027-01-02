@@ -386,8 +386,14 @@ export function createStore(db: Database) {
           .bind(id)
           .first<{ team_a: number; team_b: number }>();
         const sameTeams = teams?.team_a === input.teamA && teams.team_b === input.teamB;
-        if (old.changes.length > 0 && !sameTeams) {
+        if (old.changes.some(({ type }) => type !== 'details') && !sameTeams) {
           throw new HistoryError('The teams cannot change once the match has a score.');
+        }
+        const { details } = build(old.row, old.changes, old.updatedAt).record;
+        if (!sameTeams && (details?.toss || details?.playerOfMatch)) {
+          throw new HistoryError(
+            'The toss and the player of the match belong to the old teams. Empty them under Match details first.',
+          );
         }
         const saved = await db
           .prepare(

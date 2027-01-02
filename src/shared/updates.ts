@@ -1,5 +1,5 @@
 import type { Change } from './history';
-import type { MatchView } from './match';
+import type { MatchDetails, MatchView } from './match';
 import type { InningsEvent } from './scoring';
 import type { Stage } from './tournament';
 
@@ -63,6 +63,7 @@ export type AdminAction =
   | { type: 'super-over'; winner: string | null }
   | { type: 'no-result'; value: boolean }
   | { type: 'confirm'; value: boolean }
+  | ({ type: 'details' } & MatchDetails)
   /** Stop scoring by hand, so automatic readings can come in again. */
   | { type: 'release' };
 

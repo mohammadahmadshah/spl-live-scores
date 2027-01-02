@@ -49,11 +49,16 @@ export const Problem = ({ error }: { error: string | null }) =>
 
 export function Form({
   onSubmit,
+  onChange,
   submit,
+  done,
   children,
 }: {
   onSubmit: () => Promise<unknown>;
+  onChange?: () => void;
   submit: string;
+  /** Said under the button, where nothing else on the page shows that it worked. */
+  done?: string;
   children: ReactNode;
 }) {
   const { busy, error, run } = useAction();
@@ -62,12 +67,13 @@ export function Form({
     void run(onSubmit);
   };
   return (
-    <form className="form" onSubmit={send}>
+    <form className="form" onSubmit={send} onChange={onChange}>
       {children}
       <Problem error={error} />
       <button type="submit" className="button" disabled={busy}>
         {busy ? 'Saving' : submit}
       </button>
+      {done && <p role="status">{done}</p>}
     </form>
   );
 }

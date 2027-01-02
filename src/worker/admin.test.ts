@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from 'vitest';
 import type { MatchResponse, StatsResponse, TablesResponse } from '../shared/api';
+import { detailRows } from '../shared/text';
 import type {
   AdminMatch,
   AdminOverview,
@@ -480,4 +481,81 @@ test('an admin with a scorer link in the same browser still counts as the admin'
   expect(await name()).toBe('Admin');
   expect(await isAdmin()).toBe(true);
   expect((await fix()).status).toBe(200);
+});
+
+describe('match details', () => {
+  const details = { type: 'details', ground: 'Test Oval', toss: null, playerOfMatch: 'A. One' };
+  const view = async () => (await call<MatchResponse>('GET', '/api/matches/1')).body.match;
+
+  test('are shown without touching the score, also once the result is confirmed', async () => {
+    await act({
+      type: 'result',
+      innings: [total('Blues', 120, 5, 120), total('Reds', 90, 10, 100)],
+    });
+    await act({ type: 'confirm', value: true });
+    const before = await view();
+    const toss = { winner: 'Reds', chose: 'bowl' };
+    expect((await act({ ...details, toss })).status).toBe(200);
+    const after = await view();
+    expect(after.details).toEqual({ ground: 'Test Oval', toss, playerOfMatch: 'Ann One' });
+    expect(after).toMatchObject({ confirmed: true, updatedAt: before.updatedAt });
+    expect(detailRows(after)).toEqual([
+      ['Ground', 'Test Oval'],
+      ['Toss', 'Reds, chose to bowl first'],
+      ['Tournament', 'SPL T20 World Cup, Group A'],
+      ['Player of the match', 'Ann One'],
+      ['Overs', '20 a side'],
+      ['Points', 'Blues 2, Reds 0'],
+    ]);
+  });
+
+  test('a toss that does not fit who batted first is refused', async () => {
+    await act({
+      type: 'result',
+      innings: [total('Blues', 120, 5, 120), total('Reds', 90, 10, 100)],
+    });
+    const wrong = await act({ ...details, toss: { winner: 'Reds', chose: 'bat' } });
+    expect(wrong.body.error).toContain('Blues batted first');
+    expect((await act({ ...details, toss: { winner: 'Greens', chose: 'bat' } })).status).not.toBe(
+      200,
+    );
+  });
+
+  test('a toss saved before the match is left out once it cannot be right', async () => {
+    await act({ ...details, toss: { winner: 'Reds', chose: 'bat' } });
+    expect(detailRows(await view())).toContainEqual(['Toss', 'Reds, chose to bat first']);
+    await act({
+      type: 'result',
+      innings: [total('Blues', 120, 5, 120), total('Reds', 90, 10, 100)],
+    });
+    expect(detailRows(await view()).map(([label]) => label)).not.toContain('Toss');
+  });
+
+  test('emptying them all leaves none', async () => {
+    await act(details);
+    await act({ ...details, ground: null, playerOfMatch: null });
+    expect((await view()).details).toBeNull();
+  });
+
+  test('do not count as a score, but a toss belongs to its teams', async () => {
+    await call('POST', '/api/admin/teams', { name: 'Greens', group: 'A', squad: [] });
+    const { body } = await call<AdminOverview>('GET', '/api/admin');
+    const idOf = (name: string) => Number(body.teams.find((team) => team.name === name)?.id);
+    const swap = () =>
+      call<{ error: string }>('PUT', '/api/admin/matches/1', {
+        stage: 'group',
+        group: 'A',
+        teamA: idOf('Reds'),
+        teamB: idOf('Greens'),
+        overs: 20,
+      });
+    await act({ ...details, toss: { winner: 'Blues', chose: 'bat' } });
+    expect((await swap()).body.error).toContain('Empty them');
+    await act({ ...details, playerOfMatch: null });
+    expect((await swap()).status).toBe(200);
+    expect(await view()).toMatchObject({
+      teams: ['Reds', 'Greens'],
+      details: { ground: 'Test Oval' },
+    });
+  });
 });

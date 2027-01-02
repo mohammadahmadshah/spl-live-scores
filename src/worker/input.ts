@@ -247,9 +247,25 @@ export function adminAction(value: unknown): AdminAction {
     'super-over',
     'no-result',
     'confirm',
+    'details',
     'release',
   ] as const);
   if (type === 'release') return { type };
+  if (type === 'details') {
+    const toss = optional(fields.toss, (entry) => object(entry, 'Toss'));
+    return {
+      type,
+      ground: optional(fields.ground, (entry) => text(entry, 'Ground', 60)) ?? null,
+      toss: toss
+        ? {
+            winner: text(toss.winner, 'Toss winner'),
+            chose: oneOf(toss.chose, 'Choice', ['bat', 'bowl'] as const),
+          }
+        : null,
+      playerOfMatch:
+        optional(fields.playerOfMatch, (entry) => text(entry, 'Player of the match')) ?? null,
+    };
+  }
   if (type === 'super-over') {
     return { type, winner: optional(fields.winner, (entry) => text(entry, 'Winner')) ?? null };
   }

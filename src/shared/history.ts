@@ -1,4 +1,4 @@
-import type { MatchRecord } from './match';
+import type { MatchDetails, MatchRecord } from './match';
 import type { InningsEvent } from './scoring';
 
 /** One of the two teams, in the order the fixture lists them. Survives a team being renamed. */
@@ -13,7 +13,12 @@ export type Change =
   | { type: 'result'; innings: { team: TeamSide; events: InningsEvent[] }[] }
   | { type: 'super-over'; winner: TeamSide | null }
   | { type: 'no-result'; value: boolean }
-  | { type: 'confirm'; value: boolean };
+  | { type: 'confirm'; value: boolean }
+  /** Replaces all the details, and leaves the score alone. */
+  | (Omit<MatchDetails, 'toss'> & {
+      type: 'details';
+      toss: { winner: TeamSide; chose: 'bat' | 'bowl' } | null;
+    });
 
 export type Fixture = Pick<
   MatchRecord,
@@ -23,7 +28,7 @@ export type Fixture = Pick<
 export class HistoryError extends Error {}
 
 /** Whether a change alters the score, and so resets the "last updated" time. */
-export const isScore = ({ type }: Change) => type !== 'confirm';
+export const isScore = ({ type }: Change) => type !== 'confirm' && type !== 'details';
 
 /** Replays the history of a match. */
 export function replay(fixture: Fixture, changes: readonly Change[]): MatchRecord {
@@ -35,6 +40,7 @@ export function replay(fixture: Fixture, changes: readonly Change[]): MatchRecor
   let superOverWinner: TeamSide | null = null;
   let noResult = false;
   let confirmed = false;
+  let details: MatchDetails | undefined;
 
   for (const change of changes) {
     // The super over was decided for the scores as they were. A scorecard does not change them.
@@ -52,7 +58,14 @@ export function replay(fixture: Fixture, changes: readonly Change[]): MatchRecor
       typedIn = events.length;
     } else if (change.type === 'super-over') superOverWinner = change.winner;
     else if (change.type === 'no-result') noResult = change.value;
-    else confirmed = change.value;
+    else if (change.type === 'details') {
+      const { ground, toss, playerOfMatch } = change;
+      details = {
+        ground,
+        toss: toss && { ...toss, winner: fixture.teams[toss.winner === 'a' ? 0 : 1] },
+        playerOfMatch,
+      };
+    } else confirmed = change.value;
   }
 
   const name = (side: TeamSide) => fixture.teams[side === 'a' ? 0 : 1];
@@ -74,6 +87,7 @@ export function replay(fixture: Fixture, changes: readonly Change[]): MatchRecor
     superOverWinner: superOverWinner ? name(superOverWinner) : undefined,
     noResult,
     confirmed,
+    details,
     enteredAfter,
     endsTypedIn: typedIn > 0 && typedIn === events.length,
     endsWithCard: events.at(-1)?.event.type === 'card',

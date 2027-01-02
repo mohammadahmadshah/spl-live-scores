@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Change } from '../../shared/history';
-import type { MatchView } from '../../shared/match';
+import { type MatchView, tossFits } from '../../shared/match';
 import { formatOvers, parseOvers } from '../../shared/scoring';
 import { ballText, scoreText, situationText } from '../../shared/text';
 import type { AdminAction, AdminMatch, ScoreUpdate, TeamView } from '../../shared/updates';
 import { ConfirmButton, Field, Form, Problem, useAction } from '../form';
 import { RequestError, request } from '../request';
 import { CardForm } from './CardForm';
+import { DetailsForm } from './DetailsForm';
 import { FixtureForm } from './FixtureForm';
 
 export function MatchAdmin({ id, teams }: { id: string; teams: TeamView[] }) {
@@ -165,6 +166,22 @@ export function MatchAdmin({ id, teams }: { id: string; teams: TeamView[] }) {
         })}
 
       <section className="panel">
+        <details open={!tossFits(match) || undefined}>
+          <summary>
+            <h2>Match details</h2>
+          </summary>
+          <DetailsForm
+            match={match}
+            players={data.squads.flat()}
+            onSave={async (action) => {
+              await request('POST', `${path}/actions`, action);
+              await reload();
+            }}
+          />
+        </details>
+      </section>
+
+      <section className="panel">
         <details>
           <summary>
             <h2>Fixture and streams</h2>
@@ -222,6 +239,7 @@ function changeText(change: Change): string {
   }
   if (change.type === 'no-result') return change.value ? 'No result' : 'No result removed';
   if (change.type === 'confirm') return change.value ? 'Result confirmed' : 'Result opened again';
+  if (change.type === 'details') return 'Match details saved';
   const { event, innings } = change;
   const what = {
     ball: () => (event.type === 'ball' ? `Ball: ${ballText(event)}` : ''),

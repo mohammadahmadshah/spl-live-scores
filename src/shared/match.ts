@@ -1,4 +1,4 @@
-import { nameFinder } from './players';
+import { fullName, nameFinder } from './players';
 import { type Scorecard, scorecard } from './scorecard';
 import {
   applyEvent,
@@ -19,6 +19,13 @@ import {
 } from './scoring';
 import type { FinishedMatch } from './standings';
 import type { Stage } from './tournament';
+
+/** Facts about a match that the score does not say. Null when nobody entered them. */
+export type MatchDetails = {
+  ground: string | null;
+  toss: { winner: string; chose: 'bat' | 'bowl' } | null;
+  playerOfMatch: string | null;
+};
 
 /** What is stored. Everything shown on the site is worked out from this. */
 export type MatchRecord = {
@@ -44,6 +51,7 @@ export type MatchRecord = {
   endsTypedIn?: boolean;
   /** A scorecard was typed in after the last ball. */
   endsWithCard?: boolean;
+  details?: MatchDetails;
   /** ISO time. Only when the admin has set one. */
   startsAt?: string;
   /** ISO time of the last score change. */
@@ -91,6 +99,8 @@ export type MatchView = {
   enteredAfter: boolean;
   /** Undo would take back a tap, and not something that was typed in. */
   canUndo: boolean;
+  /** Missing on a match that was saved before there were details. */
+  details?: MatchDetails | null;
   startsAt: string | null;
   /** ISO time of the last score change. */
   updatedAt: string | null;
@@ -277,6 +287,20 @@ function inningsView(
   };
 }
 
+/** Nothing once the admin has emptied everything. */
+function namedDetails(details: MatchDetails, squads: MatchRecord['squads'] = [[], []]) {
+  const { ground, toss, playerOfMatch } = details;
+  if (!ground && !toss && !playerOfMatch) return null;
+  return { ground, toss, playerOfMatch: playerOfMatch && fullName(playerOfMatch, squads.flat()) };
+}
+
+/** Whether the toss agrees with who batted first. It can be saved before anybody has batted. */
+export function tossFits({ details, innings }: Pick<MatchView, 'details' | 'innings'>): boolean {
+  const [first] = innings;
+  if (!details?.toss || !first) return true;
+  return (details.toss.winner === first.team) === (details.toss.chose === 'bat');
+}
+
 export function matchView(record: MatchRecord, now: Date = new Date()): MatchView {
   const [first, second] = record.innings;
   if (record.innings.length > 2) throw new MatchError('A match has two innings.');
@@ -336,6 +360,7 @@ export function matchView(record: MatchRecord, now: Date = new Date()): MatchVie
     confirmed: record.confirmed ?? false,
     enteredAfter: record.enteredAfter ?? false,
     canUndo: record.innings.length > 0 && !record.endsTypedIn && !record.endsWithCard,
+    details: record.details ? namedDetails(record.details, record.squads) : null,
     startsAt: record.startsAt ?? null,
     updatedAt: record.updatedAt ?? null,
     secondsSinceUpdate: secondsSince(record.updatedAt, now),

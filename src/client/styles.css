@@ -720,6 +720,30 @@ a {
   font-weight: 800;
 }
 
+.details dl {
+  margin: 8px 0 0;
+}
+
+.details dl > div {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  font-size: 15px;
+}
+
+.details dt {
+  color: var(--quiet);
+}
+
+.details dd {
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
 /* Home */
 
 .home {
