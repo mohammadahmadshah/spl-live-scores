@@ -331,26 +331,26 @@ a {
 }
 
 /* The same for every team, so no ball looks like another in some team's colour. */
-:is(li, span).ball-four {
+:is(li, span, .pad button).ball-four {
   background: #1666b0;
   color: #fff;
 }
 
-:is(li, span).ball-six {
+:is(li, span, .pad button).ball-six {
   background: #6d28a8;
   color: #fff;
 }
 
-:is(li, span).ball-wicket {
+:is(li, span, .pad button).ball-wicket {
   background: var(--wicket);
   color: #fff;
 }
 
-:is(li, span).ball-wide {
+:is(li, span, .pad button).ball-wide {
   background: #bfe5df;
 }
 
-:is(li, span).ball-no-ball {
+:is(li, span, .pad button).ball-no-ball {
   background: #ffd3a6;
 }
 
