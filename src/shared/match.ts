@@ -1,4 +1,4 @@
-import { nameFinder } from './players';
+import { fullName, nameFinder } from './players';
 import { type Scorecard, scorecard } from './scorecard';
 import {
   applyEvent,
@@ -287,10 +287,19 @@ function inningsView(
   };
 }
 
-const namedDetails = (details: MatchDetails, squads: MatchRecord['squads'] = [[], []]) => ({
-  ...details,
-  playerOfMatch: details.playerOfMatch && nameFinder(squads.flat())(details.playerOfMatch),
-});
+/** Nothing once the admin has emptied everything. */
+function namedDetails(details: MatchDetails, squads: MatchRecord['squads'] = [[], []]) {
+  const { ground, toss, playerOfMatch } = details;
+  if (!ground && !toss && !playerOfMatch) return null;
+  return { ground, toss, playerOfMatch: playerOfMatch && fullName(playerOfMatch, squads.flat()) };
+}
+
+/** Whether the toss agrees with who batted first. It can be saved before anybody has batted. */
+export function tossFits({ details, innings }: Pick<MatchView, 'details' | 'innings'>): boolean {
+  const [first] = innings;
+  if (!details?.toss || !first) return true;
+  return (details.toss.winner === first.team) === (details.toss.chose === 'bat');
+}
 
 export function matchView(record: MatchRecord, now: Date = new Date()): MatchView {
   const [first, second] = record.innings;

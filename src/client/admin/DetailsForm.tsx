@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import type { MatchView } from '../../shared/match';
+import { type MatchView, tossFits } from '../../shared/match';
 import type { AdminAction } from '../../shared/updates';
 import { Field, Form } from '../form';
 
@@ -20,6 +20,7 @@ export function DetailsForm({
   const [ground, setGround] = useState(oldGround ?? '');
   const [toss, setToss] = useState(oldToss ? tossKey(oldToss.winner, oldToss.chose) : '');
   const [player, setPlayer] = useState(playerOfMatch ?? '');
+  const [saved, setSaved] = useState(false);
   const names = useId();
   const [first] = match.innings;
   // Who batted first rules out half of the choices.
@@ -29,18 +30,24 @@ export function DetailsForm({
       .map((chose) => ({ winner, chose, key: tossKey(winner, chose) })),
   );
 
-  const save = () => {
+  const save = async () => {
     const chosen = tosses.find(({ key }) => key === toss);
-    return onSave({
+    await onSave({
       type: 'details',
       ground: ground.trim() || null,
       toss: chosen ? { winner: chosen.winner, chose: chosen.chose } : null,
       playerOfMatch: player.trim() || null,
     });
+    setSaved(true);
   };
 
   return (
-    <Form submit="Save details" onSubmit={save}>
+    <Form
+      submit="Save details"
+      onSubmit={save}
+      onChange={() => setSaved(false)}
+      done={saved ? 'Saved.' : undefined}
+    >
       <p className="quiet">Leave empty what you do not know. The page then leaves it out.</p>
       <Field label="Ground">
         {(id) => (
@@ -59,12 +66,18 @@ export function DetailsForm({
             <option value="">Not known</option>
             {tosses.map(({ winner, chose, key }) => (
               <option key={key} value={key}>
-                {winner} won it and chose to {chose} first
+                {winner}, chose to {chose} first
               </option>
             ))}
           </select>
         )}
       </Field>
+      {!tossFits(match) && (
+        <p className="problem">
+          The saved toss says that {oldToss?.winner} chose to {oldToss?.chose} first, but{' '}
+          {first?.team} batted first. The match page leaves it out. Choose the toss again and save.
+        </p>
+      )}
       <Field label="Player of the match">
         {(id) => (
           <input

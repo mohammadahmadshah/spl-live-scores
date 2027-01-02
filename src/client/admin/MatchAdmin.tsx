@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Change } from '../../shared/history';
-import type { MatchView } from '../../shared/match';
+import { type MatchView, tossFits } from '../../shared/match';
 import { formatOvers, parseOvers } from '../../shared/scoring';
 import { ballText, scoreText, situationText } from '../../shared/text';
 import type { AdminAction, AdminMatch, ScoreUpdate, TeamView } from '../../shared/updates';
@@ -166,7 +166,7 @@ export function MatchAdmin({ id, teams }: { id: string; teams: TeamView[] }) {
         })}
 
       <section className="panel">
-        <details>
+        <details open={!tossFits(match) || undefined}>
           <summary>
             <h2>Match details</h2>
           </summary>

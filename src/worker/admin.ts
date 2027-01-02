@@ -1,7 +1,7 @@
 import { type Context, Hono } from 'hono';
 import { deleteCookie, getSignedCookie, setSignedCookie } from 'hono/cookie';
 import type { Change, TeamSide } from '../shared/history';
-import type { MatchView } from '../shared/match';
+import { type MatchView, tossFits } from '../shared/match';
 import type {
   AdminAction,
   AdminMatch,
@@ -84,12 +84,10 @@ function checkOutcome(action: AdminAction) {
     ) {
       throw new Implausible('Only level scores go to a super over.');
     }
-    const first = view.innings[0]?.team;
-    if (action.type === 'details' && action.toss && first) {
-      const { winner, chose } = action.toss;
-      if ((winner === first) !== (chose === 'bat')) {
-        throw new Implausible(`${first} batted first, so that cannot be how the toss went.`);
-      }
+    if (action.type === 'details' && !tossFits(view)) {
+      throw new Implausible(
+        `${view.innings[0]?.team} batted first, so that cannot be how the toss went.`,
+      );
     }
     if (action.type === 'confirm' && action.value && !view.result && !view.noResult) {
       throw new Implausible('The match has no result to confirm yet.');

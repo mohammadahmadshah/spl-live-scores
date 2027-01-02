@@ -1,4 +1,4 @@
-import { finishedMatches, type InningsView, type MatchView } from './match';
+import { finishedMatches, type InningsView, type MatchView, tossFits } from './match';
 import { playerKey } from './players';
 import { type BallEvent, type BattingEntry, formatOvers, isLegal } from './scoring';
 import { standings } from './standings';
@@ -87,7 +87,7 @@ export function situationText(match: MatchView): string | null {
   return null;
 }
 
-/** What the match details list under the scorecards. Leaves out what nobody entered. */
+/** What the match details list under the scorecards. Leaves out what is not known or cannot be right. */
 export function detailRows(match: MatchView): [label: string, text: string][] {
   const { details, stage } = match;
   const { ground, toss, playerOfMatch } = details ?? {};
@@ -98,7 +98,7 @@ export function detailRows(match: MatchView): [label: string, text: string][] {
     : [];
   const rows: [string, string | null | undefined | false][] = [
     ['Ground', ground],
-    ['Toss', toss && `${toss.winner}, chose to ${toss.chose} first`],
+    ['Toss', toss && tossFits(match) && `${toss.winner}, chose to ${toss.chose} first`],
     ['Tournament', `SPL T20 World Cup, ${roundName(match)}`],
     ['Player of the match', playerOfMatch],
     ['Overs', `${match.overs} a side`],
