@@ -6,7 +6,9 @@ import { roundName } from './tournament';
 
 /** Wording shared by the pages and the link previews. */
 
-const count = (value: number, noun: string) => `${value} ${noun}${value === 1 ? '' : 's'}`;
+export const countText = (value: number, one: string, many = `${one}s`) =>
+  `${value} ${value === 1 ? one : many}`;
+const count = countText;
 
 export const scoreText = ({ runs, wickets }: { runs: number; wickets: number }) =>
   wickets === 10 ? `${runs} all out` : `${runs}/${wickets}`;
@@ -30,26 +32,33 @@ export function overText(balls: readonly BallEvent[]) {
   return count(runs, 'run') + (wickets ? `, ${count(wickets, 'wicket')}` : '');
 }
 
-/** How a batter was out, the way a scorecard says it: "c Gully b Yorker". */
-export function dismissalText({ howOut, bowler, fielder }: BattingEntry): string {
-  const by = bowler ? ` b ${bowler}` : '';
+/**
+ * How a batter was out, the way a scorecard says it: "c Gully b Yorker". Players are apart from the
+ * words, so a page can link them.
+ */
+export function dismissal({
+  howOut,
+  bowler,
+  fielder,
+}: Pick<BattingEntry, 'howOut' | 'bowler' | 'fielder'>): (string | { player: string })[] {
+  const by = bowler ? [' b ', { player: bowler }] : [];
   switch (howOut?.toLowerCase()) {
     case 'bowled':
-      return by.trim() || 'bowled';
+      return bowler ? ['b ', { player: bowler }] : ['bowled'];
     case 'caught':
-      if (!fielder) return `caught${by}`;
+      if (!fielder) return ['caught', ...by];
       return bowler && playerKey(fielder) === playerKey(bowler)
-        ? `c & b ${bowler}`
-        : `c ${fielder}${by}`;
+        ? ['c & b ', { player: bowler }]
+        : ['c ', { player: fielder }, ...by];
     case 'stumped':
-      return fielder ? `st ${fielder}${by}` : `stumped${by}`;
+      return fielder ? ['st ', { player: fielder }, ...by] : ['stumped', ...by];
     case 'lbw':
     case 'hit wicket':
-      return `${howOut}${by}`;
+      return [howOut ?? '', ...by];
     case 'run out':
-      return fielder ? `run out (${fielder})` : 'run out';
+      return fielder ? ['run out (', { player: fielder }, ')'] : ['run out'];
     default:
-      return howOut ?? 'out';
+      return [howOut ?? 'out'];
   }
 }
 

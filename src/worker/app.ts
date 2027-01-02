@@ -1,9 +1,15 @@
 import { type Context, Hono } from 'hono';
-import type { MatchesResponse, MatchResponse, StatsResponse, TablesResponse } from '../shared/api';
+import type {
+  MatchesResponse,
+  MatchResponse,
+  PlayerResponse,
+  StatsResponse,
+  TablesResponse,
+} from '../shared/api';
 import { HistoryError } from '../shared/history';
 import { MatchError, unconfirmed } from '../shared/match';
 import { ScoringError } from '../shared/scoring';
-import { hasFigures, playerStats } from '../shared/stats';
+import { hasFigures, playerPage, playerStats } from '../shared/stats';
 import { shareText } from '../shared/text';
 import { countedMatches, tournament } from '../shared/tournament';
 import type { ScoringResponse, SourceView } from '../shared/updates';
@@ -43,9 +49,15 @@ export function createApp() {
   app.get('/api/matches/:id', async (c) => {
     const store = createStore(c.env.DB);
     const id = matchId(c.req.param('id'));
-    const [sample, match] = await Promise.all([store.isSample(), store.match(id)]);
+    const [sample, match, teams] = await Promise.all([
+      store.isSample(),
+      store.match(id),
+      store.teams(),
+    ]);
     if (!match) return c.json({ error: 'Match not found' }, 404);
-    return c.json({ sample, match } satisfies MatchResponse);
+    const squad = (name: string) => teams.find((team) => team.name === name)?.squad ?? [];
+    const squads: [string[], string[]] = [squad(match.teams[0]), squad(match.teams[1])];
+    return c.json({ sample, match, squads } satisfies MatchResponse);
   });
 
   app.get('/api/tables', async (c) => {
@@ -70,6 +82,23 @@ export function createApp() {
       stats: playerStats(matches),
       unconfirmed: unconfirmed(matches.filter(hasFigures)),
     } satisfies StatsResponse);
+  });
+
+  app.get('/api/players/:team/:name{.+}', async (c) => {
+    const store = createStore(c.env.DB);
+    const [sample, teams, matches] = await Promise.all([
+      store.isSample(),
+      store.teams(),
+      store.finishedMatches(),
+    ]);
+    const team = teams.find(({ name }) => name === c.req.param('team'));
+    const player = team && playerPage(team, c.req.param('name'), matches);
+    if (!player) return c.json({ error: 'Player not found' }, 404);
+    return c.json({
+      sample,
+      player,
+      unconfirmed: unconfirmed(player.matches.map(({ match }) => match)),
+    } satisfies PlayerResponse);
   });
 
   /** Who a private link belongs to, and whether it works yet. */
@@ -125,7 +154,10 @@ export function createApp() {
     const update = scoreUpdate(await readJson(c.req.raw));
     const match = await enterScore(store, matchId(c.req.param('id')), update, sender);
     c.executionCtx.waitUntil(publish(roomsOf(c), match));
-    return c.json({ sample: await store.isSample(), match } satisfies MatchResponse);
+    return c.json({ sample: await store.isSample(), match } satisfies Omit<
+      MatchResponse,
+      'squads'
+    >);
   });
 
   /** Anyone may ask to score. Their link works once the admin says yes. */

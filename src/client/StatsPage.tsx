@@ -3,6 +3,7 @@ import type { StatsResponse } from '../shared/api';
 import { type BattingStats, type BowlingStats, type PlayerStats, sortBy } from '../shared/stats';
 import { oversText } from '../shared/text';
 import { Footer, MessagePage, NotConfirmed, SampleNotice, SiteBar } from './Page';
+import { PlayerLink } from './PlayerLink';
 import { teamStyle } from './teams';
 import { useApi } from './useApi';
 
@@ -203,7 +204,7 @@ function StatsTable<T extends { player: string; team: string }>({
           {sorted.map((row) => (
             <tr key={`${row.team} ${row.player}`} style={teamStyle(row.team)}>
               <th scope="row">
-                {row.player}
+                <PlayerLink team={row.team} name={row.player} />
                 <span className="quiet">{row.team}</span>
               </th>
               {columns.map(({ short, value, show }, i) => (

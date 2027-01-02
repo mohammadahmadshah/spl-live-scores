@@ -430,6 +430,15 @@ export function finishedMatches(views: readonly MatchView[]): FinishedMatch[] {
   });
 }
 
+/** Everybody a scorecard mentions for one team, fielders too. */
+export const namesOf = ({ innings }: MatchView, team: string): string[] =>
+  innings.flatMap(({ team: batting, card }) => {
+    if (!card) return [];
+    if (batting === team) return card.batting.map(({ name }) => name);
+    const helped = card.batting.flatMap(({ bowler, fielder }) => [bowler ?? [], fielder ?? []]);
+    return [...card.bowling.map(({ name }) => name), ...helped.flat()];
+  });
+
 /** Most runs and most wickets, up to three of each. Leaves out figures that are not known. */
 export function topPlayers({ card }: Pick<InningsView, 'card'>) {
   const batters = (card?.batting ?? []).flatMap(({ runs, ...entry }) =>

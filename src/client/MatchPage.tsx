@@ -6,9 +6,11 @@ import {
   freshness,
   type InningsView,
   type MatchView,
+  namesOf,
   overNumber,
   topPlayers,
 } from '../shared/match';
+import { shortNames } from '../shared/players';
 import { BALLS_PER_OVER, type BallEvent, formatOvers } from '../shared/scoring';
 import { parseStream } from '../shared/streams';
 import {
@@ -23,8 +25,10 @@ import {
 } from '../shared/text';
 import { roundName } from '../shared/tournament';
 import { ballColour } from './ball';
+import { useKeptOpen, useKeptPlace } from './keptPlace';
 import { OverChart } from './OverChart';
 import { Footer, MessagePage, SampleNotice, SiteBar } from './Page';
+import { PlayerLink } from './PlayerLink';
 import { Scorecard } from './Scorecard';
 import { teamStyle } from './teams';
 import { ageOf, useApi, useSecondsSince } from './useApi';
@@ -68,7 +72,7 @@ export function MatchPage({ id }: { id: string }) {
           No connection. This is the last score we received.
         </p>
       )}
-      <MatchBody match={match} age={age} />
+      <MatchBody match={match} squads={data.squads} age={age} />
       <Footer />
     </>
   );
@@ -158,7 +162,18 @@ function StatusLabel({ match, trust }: { match: MatchView; trust: Freshness }) {
   return <span className="label">{text}</span>;
 }
 
-function MatchBody({ match, age }: { match: MatchView; age: number | null }) {
+function MatchBody({
+  match,
+  squads,
+  age,
+}: {
+  match: MatchView;
+  squads: MatchResponse['squads'];
+  age: number | null;
+}) {
+  const shorten = (team: string) =>
+    shortNames([...squads[team === match.teams[0] ? 0 : 1], ...namesOf(match, team)]);
+  const keepPlace = useKeptPlace();
   const current = match.innings.at(-1);
   const playing = match.status === 'live';
   // At the break, the next side to bat is the one to watch.
@@ -166,7 +181,11 @@ function MatchBody({ match, age }: { match: MatchView; age: number | null }) {
     current && (match.status === 'innings-break' ? opponentOf(match, current.team) : current.team);
 
   return (
-    <main className="match-body" style={current && teamStyle(current.team)}>
+    <main
+      className="match-body"
+      style={current && teamStyle(current.team)}
+      onClickCapture={keepPlace}
+    >
       <div className="match-main">
         {match.status === 'upcoming' && (
           <section className="panel">
@@ -193,6 +212,7 @@ function MatchBody({ match, age }: { match: MatchView; age: number | null }) {
             key={innings.team}
             innings={innings}
             bowlers={opponentOf(match, innings.team)}
+            short={shorten(opponentOf(match, innings.team))}
             playing={match.status !== 'finished' && innings === current}
           />
         ))}
@@ -205,7 +225,7 @@ function MatchBody({ match, age }: { match: MatchView; age: number | null }) {
       </div>
       <div className="match-side">
         {(match.status === 'finished' || match.status === 'super-over') && (
-          <Summary match={match} />
+          <Summary match={match} shorten={shorten} />
         )}
         {playing && current && <ThisOver innings={current} match={match} age={age} />}
         {match.status !== 'finished' && <StreamLinks match={match} team={watching} />}
@@ -257,7 +277,13 @@ function missingText({ enteredAfter, innings }: MatchView): string | null {
 }
 
 /** Both sides at a glance: the total and who did best. */
-function Summary({ match }: { match: MatchView }) {
+function Summary({
+  match,
+  shorten,
+}: {
+  match: MatchView;
+  shorten: (team: string) => (name: string) => string;
+}) {
   if (match.innings.length === 0) return null;
   const missing = missingText(match);
   return (
@@ -265,6 +291,8 @@ function Summary({ match }: { match: MatchView }) {
       <h2>Summary</h2>
       {match.innings.map((innings) => {
         const { batters, bowlers } = topPlayers(innings);
+        const opponent = opponentOf(match, innings.team);
+        const [short, shortBowler] = [shorten(innings.team), shorten(opponent)];
         return (
           <div key={innings.team} className="summary-side" style={teamStyle(innings.team)}>
             <h3>
@@ -279,7 +307,9 @@ function Summary({ match }: { match: MatchView }) {
                 <ul aria-label={`${innings.team}, most runs`}>
                   {batters.map(({ name, runs, balls, out }) => (
                     <li key={name}>
-                      <span>{name}</span>
+                      <PlayerLink team={innings.team} name={name}>
+                        {short(name)}
+                      </PlayerLink>
                       <span>
                         <strong>
                           {runs}
@@ -290,10 +320,12 @@ function Summary({ match }: { match: MatchView }) {
                     </li>
                   ))}
                 </ul>
-                <ul aria-label={`${opponentOf(match, innings.team)}, most wickets`}>
+                <ul aria-label={`${opponent}, most wickets`}>
                   {bowlers.map(({ name, wickets, runs }) => (
                     <li key={name}>
-                      <span>{name}</span>
+                      <PlayerLink team={opponent} name={name}>
+                        {shortBowler(name)}
+                      </PlayerLink>
                       <strong>
                         {wickets}/{runs ?? '-'}
                       </strong>
@@ -410,35 +442,37 @@ function ballKind(ball: BallEvent) {
 function InningsPanel({
   innings,
   bowlers,
+  short,
   playing,
 }: {
   innings: InningsView;
   bowlers: string;
+  short: (name: string) => string;
   playing: boolean;
 }) {
   // Only the first value counts, so nothing closes by itself while somebody is reading.
-  const [open] = useState(playing);
+  const kept = useKeptOpen(innings.team, playing);
   const named = isNamed(innings);
   if (!named && innings.overs.length === 0) return null;
   return (
-    <details className="innings" open={open} style={teamStyle(innings.team)}>
+    <details className="innings" {...kept} style={teamStyle(innings.team)}>
       <summary>
         <h2>{innings.team}</h2>
         <span>
           <strong>{scoreText(innings)}</strong> ({formatOvers(innings.balls)})
         </span>
       </summary>
-      {named && <Scorecard innings={innings} bowlers={bowlers} />}
+      {named && <Scorecard innings={innings} bowlers={bowlers} short={short} />}
       <Overs innings={innings} startsOpen={playing || !named} />
     </details>
   );
 }
 
 function Overs({ innings, startsOpen }: { innings: InningsView; startsOpen: boolean }) {
-  const [open] = useState(startsOpen);
+  const kept = useKeptOpen(`${innings.team} overs`, startsOpen);
   if (innings.overs.length === 0) return null;
   return (
-    <details className="panel earlier" open={open}>
+    <details className="panel earlier" {...kept}>
       <summary>
         <h3>Over by over</h3>
       </summary>

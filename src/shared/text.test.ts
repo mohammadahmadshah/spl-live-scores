@@ -5,7 +5,7 @@ import {
   ageText,
   ballText,
   comparisonText,
-  dismissalText,
+  dismissal,
   overText,
   scoreText,
   shareText,
@@ -127,16 +127,9 @@ test('the sides are compared only during the chase', () => {
 
 test('a dismissal says who took the wicket', () => {
   const out = (howOut?: string, more = {}) =>
-    dismissalText({
-      name: 'A',
-      runs: 1,
-      balls: 1,
-      fours: 0,
-      sixes: 0,
-      out: true,
-      howOut,
-      ...more,
-    });
+    dismissal({ howOut, ...more })
+      .map((part) => (typeof part === 'string' ? part : part.player))
+      .join('');
   const both = { bowler: 'Z. Quick', fielder: 'Y. Slip' };
   expect(out('bowled', both)).toBe('b Z. Quick');
   expect(out('caught', both)).toBe('c Y. Slip b Z. Quick');

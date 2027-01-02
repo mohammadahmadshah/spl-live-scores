@@ -5,6 +5,7 @@ import {
   freshness,
   type MatchRecord,
   matchView,
+  namesOf,
   overNumber,
   summariseOvers,
   topPlayers,
@@ -294,4 +295,17 @@ test("the bowler and the fielder get the squad's spelling", () => {
     }),
   );
   expect(view.innings[0]?.card?.batting[0]).toMatchObject({ bowler: 'Zed X', fielder: 'Yan W' });
+});
+
+test('the names of a team include whoever only took a catch', () => {
+  const out = ball(0, {
+    wicket: true,
+    howOut: 'caught',
+    batter: 'A',
+    bowler: 'N X',
+    fielder: 'S X',
+  });
+  const view = matchView(record({ innings: [{ team: 'Reds', events: [out] }] }));
+  expect(namesOf(view, 'Reds')).toEqual(['A']);
+  expect(new Set(namesOf(view, 'Blues'))).toEqual(new Set(['N X', 'S X']));
 });
