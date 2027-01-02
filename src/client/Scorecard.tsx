@@ -1,7 +1,6 @@
 import type { InningsView } from '../shared/match';
 import { type BattingEntry, type BowlingEntry, runRate } from '../shared/scoring';
-import { oversText, scoreText } from '../shared/text';
-import { teamStyle } from './teams';
+import { oversText } from '../shared/text';
 
 const strikeRate = ({ runs, balls }: BattingEntry) =>
   runs === null || !balls ? '-' : ((runs / balls) * 100).toFixed(1);
@@ -16,15 +15,12 @@ function battingText({ out, howOut }: BattingEntry, { card, end }: InningsView) 
   return card?.complete ? 'not out' : null;
 }
 
-/** Batting and bowling for one innings. Not shown when no player is known. */
-export function ScorecardPanel({ innings, bowlers }: { innings: InningsView; bowlers: string }) {
+/** Batting and bowling for one innings. */
+export function Scorecard({ innings, bowlers }: { innings: InningsView; bowlers: string }) {
   const { card, team } = innings;
-  if (!card || card.batting.length + card.bowling.length === 0) return null;
+  if (!card) return null;
   return (
-    <section className="panel scorecard" style={teamStyle(team)}>
-      <h2>
-        {team} <span>{scoreText(innings)}</span>
-      </h2>
+    <div className="panel scorecard">
       {!card.complete && (
         <p className="quiet">
           {innings.end
@@ -94,7 +90,7 @@ export function ScorecardPanel({ innings, bowlers }: { innings: InningsView; bow
           </tbody>
         </table>
       )}
-    </section>
+    </div>
   );
 }
 

@@ -470,8 +470,62 @@ a {
   color: var(--quiet);
 }
 
+.innings > summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px var(--gutter);
+  background: var(--team);
+  color: #fff;
+  cursor: pointer;
+  list-style: none;
+}
+
+.innings > summary::-webkit-details-marker {
+  display: none;
+}
+
+.innings > summary:hover {
+  background: color-mix(in srgb, var(--team) 88%, black);
+}
+
+.innings > summary h2 {
+  flex: 1;
+  min-width: 0;
+}
+
+.innings > summary > span {
+  white-space: nowrap;
+}
+
+.innings > summary strong {
+  font-size: 20px;
+}
+
+/* An arrow that points down while closed and up while open. */
+.innings > summary::after {
+  content: "";
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin: -4px 4px 0;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+.innings[open] > summary::after {
+  margin-top: 5px;
+  transform: rotate(-135deg);
+}
+
 .earlier {
   padding-bottom: 8px;
+}
+
+.scorecard + .earlier {
+  border-top: 1px solid var(--line);
 }
 
 .earlier summary {
@@ -479,8 +533,10 @@ a {
   min-height: 28px;
 }
 
-.earlier h2 {
+.earlier h3 {
   display: inline;
+  margin: 0;
+  font-size: 16px;
 }
 
 .earlier table {
@@ -582,7 +638,7 @@ a {
 .summary-best {
   margin-top: 6px;
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 2px 24px;
 }
 
@@ -603,12 +659,6 @@ a {
 .scorecard {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-}
-
-.scorecard h2 {
-  display: flex;
-  justify-content: space-between;
   gap: 12px;
 }
 
@@ -1383,6 +1433,7 @@ fieldset legend {
   }
 
   .match-body .panel,
+  .match-body .innings > summary,
   .match-body .stream-link {
     padding-inline: 20px;
   }

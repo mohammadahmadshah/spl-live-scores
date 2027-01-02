@@ -16,7 +16,7 @@ export function OverChart({ match }: { match: MatchView }) {
     innings === batting
       ? teamColour(innings.team)
       : `color-mix(in srgb, ${teamColour(innings.team)} 40%, white)`;
-  const shown = second ? [second, first] : [first];
+  const shown = second ? [first, second] : [first];
 
   return (
     <section className="panel chart">
