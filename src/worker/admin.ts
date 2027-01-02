@@ -62,6 +62,10 @@ function changesFor(action: Exclude<AdminAction, { type: 'release' }>, view: Mat
     }));
     return [{ type: 'result', innings }];
   }
+  if (action.type === 'details') {
+    const { toss } = action;
+    return [{ ...action, toss: toss && { ...toss, winner: side(toss.winner) } }];
+  }
   return [action];
 }
 
@@ -79,6 +83,13 @@ function checkOutcome(action: AdminAction) {
       !(view.result && 'bySuperOver' in view.result)
     ) {
       throw new Implausible('Only level scores go to a super over.');
+    }
+    const first = view.innings[0]?.team;
+    if (action.type === 'details' && action.toss && first) {
+      const { winner, chose } = action.toss;
+      if ((winner === first) !== (chose === 'bat')) {
+        throw new Implausible(`${first} batted first, so that cannot be how the toss went.`);
+      }
     }
     if (action.type === 'confirm' && action.value && !view.result && !view.noResult) {
       throw new Implausible('The match has no result to confirm yet.');

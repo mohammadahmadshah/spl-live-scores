@@ -20,6 +20,13 @@ import {
 import type { FinishedMatch } from './standings';
 import type { Stage } from './tournament';
 
+/** Facts about a match that the score does not say. Null when nobody entered them. */
+export type MatchDetails = {
+  ground: string | null;
+  toss: { winner: string; chose: 'bat' | 'bowl' } | null;
+  playerOfMatch: string | null;
+};
+
 /** What is stored. Everything shown on the site is worked out from this. */
 export type MatchRecord = {
   id: string;
@@ -44,6 +51,7 @@ export type MatchRecord = {
   endsTypedIn?: boolean;
   /** A scorecard was typed in after the last ball. */
   endsWithCard?: boolean;
+  details?: MatchDetails;
   /** ISO time. Only when the admin has set one. */
   startsAt?: string;
   /** ISO time of the last score change. */
@@ -91,6 +99,8 @@ export type MatchView = {
   enteredAfter: boolean;
   /** Undo would take back a tap, and not something that was typed in. */
   canUndo: boolean;
+  /** Missing on a match that was saved before there were details. */
+  details?: MatchDetails | null;
   startsAt: string | null;
   /** ISO time of the last score change. */
   updatedAt: string | null;
@@ -277,6 +287,11 @@ function inningsView(
   };
 }
 
+const namedDetails = (details: MatchDetails, squads: MatchRecord['squads'] = [[], []]) => ({
+  ...details,
+  playerOfMatch: details.playerOfMatch && nameFinder(squads.flat())(details.playerOfMatch),
+});
+
 export function matchView(record: MatchRecord, now: Date = new Date()): MatchView {
   const [first, second] = record.innings;
   if (record.innings.length > 2) throw new MatchError('A match has two innings.');
@@ -336,6 +351,7 @@ export function matchView(record: MatchRecord, now: Date = new Date()): MatchVie
     confirmed: record.confirmed ?? false,
     enteredAfter: record.enteredAfter ?? false,
     canUndo: record.innings.length > 0 && !record.endsTypedIn && !record.endsWithCard,
+    details: record.details ? namedDetails(record.details, record.squads) : null,
     startsAt: record.startsAt ?? null,
     updatedAt: record.updatedAt ?? null,
     secondsSinceUpdate: secondsSince(record.updatedAt, now),

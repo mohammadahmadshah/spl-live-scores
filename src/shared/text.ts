@@ -1,6 +1,7 @@
-import type { InningsView, MatchView } from './match';
+import { finishedMatches, type InningsView, type MatchView } from './match';
 import { playerKey } from './players';
 import { type BallEvent, type BattingEntry, formatOvers, isLegal } from './scoring';
+import { standings } from './standings';
 import { roundName } from './tournament';
 
 /** Wording shared by the pages and the link previews. */
@@ -84,6 +85,26 @@ export function situationText(match: MatchView): string | null {
     return `${second.team} need ${count(runs, 'run')} from ${count(balls, 'ball')}`;
   }
   return null;
+}
+
+/** What the match details list under the scorecards. Leaves out what nobody entered. */
+export function detailRows(match: MatchView): [label: string, text: string][] {
+  const { details, stage } = match;
+  const { ground, toss, playerOfMatch } = details ?? {};
+  const finished = finishedMatches([match]);
+  const inTable = (stage === 'group' || stage === 'super-8') && finished.length > 0;
+  const points = inTable
+    ? standings(match.teams, finished).map((row) => `${row.team} ${row.points}`)
+    : [];
+  const rows: [string, string | null | undefined | false][] = [
+    ['Ground', ground],
+    ['Toss', toss && `${toss.winner}, chose to ${toss.chose} first`],
+    ['Tournament', `SPL T20 World Cup, ${roundName(match)}`],
+    ['Player of the match', playerOfMatch],
+    ['Overs', `${match.overs} a side`],
+    ['Points', points.join(', ')],
+  ];
+  return rows.flatMap(([label, text]) => (text ? [[label, text]] : []));
 }
 
 /** Title and description for a shared link. */

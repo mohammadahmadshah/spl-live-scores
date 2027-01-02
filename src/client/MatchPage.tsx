@@ -14,6 +14,7 @@ import { parseStream } from '../shared/streams';
 import {
   ageText,
   ballText,
+  detailRows,
   opponentOf,
   overText,
   scoreText,
@@ -200,6 +201,7 @@ function MatchBody({ match, age }: { match: MatchView; age: number | null }) {
             The scorer has not named any players yet. The scorecard appears here once they do.
           </p>
         )}
+        {(match.status !== 'upcoming' || match.details) && <Details match={match} />}
       </div>
       <div className="match-side">
         {(match.status === 'finished' || match.status === 'super-over') && (
@@ -209,6 +211,33 @@ function MatchBody({ match, age }: { match: MatchView; age: number | null }) {
         {match.status !== 'finished' && <StreamLinks match={match} team={watching} />}
       </div>
     </main>
+  );
+}
+
+function Details({ match }: { match: MatchView }) {
+  return (
+    <section className="panel details">
+      <h2>Match details</h2>
+      <dl>
+        {match.startsAt && (
+          <div>
+            <dt>Date</dt>
+            <dd>
+              {new Date(match.startsAt).toLocaleString(undefined, {
+                dateStyle: 'long',
+                timeStyle: 'short',
+              })}
+            </dd>
+          </div>
+        )}
+        {detailRows(match).map(([label, text]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{text}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 
