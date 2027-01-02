@@ -9,7 +9,7 @@ import {
   overNumber,
   topPlayers,
 } from '../shared/match';
-import { BALLS_PER_OVER, type BallEvent, formatOvers, isBoundary } from '../shared/scoring';
+import { BALLS_PER_OVER, type BallEvent, formatOvers } from '../shared/scoring';
 import { parseStream } from '../shared/streams';
 import {
   ageText,
@@ -21,6 +21,7 @@ import {
   situationText,
 } from '../shared/text';
 import { roundName } from '../shared/tournament';
+import { ballColour } from './ball';
 import { OverChart } from './OverChart';
 import { Footer, MessagePage, SampleNotice, SiteBar } from './Page';
 import { Scorecard } from './Scorecard';
@@ -370,10 +371,10 @@ function StreamLinks({ match, team }: { match: MatchView; team: string | undefin
   ));
 }
 
-/** The classes that colour a ball. */
+/** The classes for the colour and size of a ball. */
 function ballKind(ball: BallEvent) {
-  const kind = ball.wicket ? 'wicket' : isBoundary(ball) ? 'boundary' : '';
-  return ballText(ball).length > 2 ? `${kind} small` : kind;
+  const colour = ballColour(ball);
+  return ballText(ball).length > 2 ? `${colour} small` : colour;
 }
 
 /** One innings under a bar in the team's colour: the scorecard and every over. */

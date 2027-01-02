@@ -104,16 +104,6 @@
   font-weight: 700;
 }
 
-.chip.boundary {
-  background: var(--team);
-  color: #fff;
-}
-
-.chip.wicket {
-  background: var(--ink);
-  color: #fff;
-}
-
 .pad {
   display: flex;
   flex-direction: column;

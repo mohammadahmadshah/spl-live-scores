@@ -139,9 +139,6 @@ export function possibleDismissals(
   return DISMISSALS;
 }
 
-/** Hit for four or six. The game sometimes counts one as 7, 8 or 9. */
-export const isBoundary = ({ extra, runs }: BallEvent) => !extra && (runs === 4 || runs >= 6);
-
 export const isLegal = (ball: BallEvent) => ball.extra !== 'wide' && ball.extra !== 'no-ball';
 
 function endOf(
