@@ -75,7 +75,7 @@ browser at 360px and 1280px wide:
 The owner scored a whole match by hand on the test site on 30 December 2026, and
 the WhatsApp preview showed its text.
 
-**Not tested:** a real stream, and many viewers at once.
+**Not tested:** scores that come in live from a stream, and many viewers at once.
 
 ## Automatic reading: what we know
 
@@ -94,7 +94,12 @@ reads a picture yet. Full figures are in #15 and #29.
   test. Do not try to get around that.
 - Twitch offers a picture about every 5 minutes. That can keep a score roughly
   current, but cannot give scorecards or a reliable result.
-- Not tested: PlayStation, other players' score bars, real stream quality.
+- Twitch clips work, once the streamer has approved it. On 1 January 2027 a full
+  match was read from clips made every 45 seconds: 160 of 163 balls, 18 of 19
+  wickets and no wrong score found. A live score would be about 40 to 90 seconds
+  old. The clips also had the full scorecards, which no code reads yet. One match,
+  one PC and one score bar design. Figures, code and a proposal are in #16.
+- Not tested: PlayStation, and other players' score bars and streams.
 
 **Proposed, not agreed:** a page where one PC player shares the Cricket 26
 window, or a viewer shares the tab with the stream. The page reads the score bar
