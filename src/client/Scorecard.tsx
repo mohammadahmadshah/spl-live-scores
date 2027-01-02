@@ -1,6 +1,7 @@
 import type { InningsView } from '../shared/match';
 import { type BattingEntry, type BowlingEntry, runRate } from '../shared/scoring';
 import { dismissalText, oversText } from '../shared/text';
+import { PlayerLink } from './PlayerLink';
 
 const strikeRate = ({ runs, balls }: BattingEntry) =>
   runs === null || !balls ? '-' : ((runs / balls) * 100).toFixed(1);
@@ -8,15 +9,33 @@ const strikeRate = ({ runs, balls }: BattingEntry) =>
 const economyText = ({ runs, balls }: BowlingEntry) =>
   (runs === null || balls === null ? null : runRate(runs, balls))?.toFixed(2) ?? '-';
 
+type Short = (name: string) => string;
+
 /** Nothing for a batter whose wicket may have been missed. */
-function battingText(batter: BattingEntry, { card, end }: InningsView) {
-  if (batter.out) return dismissalText(batter);
+function battingText(batter: BattingEntry, { card, end }: InningsView, short: Short) {
+  if (batter.out) {
+    const { bowler, fielder } = batter;
+    return dismissalText({
+      ...batter,
+      bowler: bowler && short(bowler),
+      fielder: fielder && short(fielder),
+    });
+  }
   if (!end) return 'batting';
   return card?.complete ? 'not out' : null;
 }
 
 /** Batting and bowling for one innings. */
-export function Scorecard({ innings, bowlers }: { innings: InningsView; bowlers: string }) {
+export function Scorecard({
+  innings,
+  bowlers,
+  short,
+}: {
+  innings: InningsView;
+  bowlers: string;
+  /** Shortens the names of the bowling side. */
+  short: Short;
+}) {
   const { card, team } = innings;
   if (!card) return null;
   return (
@@ -45,8 +64,8 @@ export function Scorecard({ innings, bowlers }: { innings: InningsView; bowlers:
             {card.batting.map((batter) => (
               <tr key={batter.name}>
                 <th scope="row">
-                  {batter.name}
-                  <span className="quiet">{battingText(batter, innings)}</span>
+                  <PlayerLink team={team} name={batter.name} />
+                  <span className="quiet">{battingText(batter, innings, short)}</span>
                 </th>
                 <td className="main-figure">{batter.runs ?? '-'}</td>
                 <td>{batter.balls ?? '-'}</td>
@@ -80,7 +99,9 @@ export function Scorecard({ innings, bowlers }: { innings: InningsView; bowlers:
           <tbody>
             {card.bowling.map((bowler) => (
               <tr key={bowler.name}>
-                <th scope="row">{bowler.name}</th>
+                <th scope="row">
+                  <PlayerLink team={bowlers} name={bowler.name} />
+                </th>
                 <td>{oversText(bowler.balls)}</td>
                 <td>{bowler.runs ?? '-'}</td>
                 <td className="main-figure">{bowler.wickets ?? '-'}</td>

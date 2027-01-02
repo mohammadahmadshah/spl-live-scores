@@ -6,7 +6,9 @@ import { roundName } from './tournament';
 
 /** Wording shared by the pages and the link previews. */
 
-const count = (value: number, noun: string) => `${value} ${noun}${value === 1 ? '' : 's'}`;
+export const countText = (value: number, one: string, many = `${one}s`) =>
+  `${value} ${value === 1 ? one : many}`;
+const count = countText;
 
 export const scoreText = ({ runs, wickets }: { runs: number; wickets: number }) =>
   wickets === 10 ? `${runs} all out` : `${runs}/${wickets}`;

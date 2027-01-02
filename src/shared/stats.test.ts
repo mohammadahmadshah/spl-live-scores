@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { matchView } from './match';
 import type { BattingEntry, BowlingEntry, InningsEvent } from './scoring';
-import { playerStats, sortBy } from './stats';
+import { playerPage, playerStats, sortBy } from './stats';
 
 const bat = (name: string, runs: number, balls: number, out = true): BattingEntry => ({
   name,
@@ -156,5 +156,41 @@ test('a total with an unknown match in it is unknown, not too low', () => {
     economy: null,
     average: null,
     fiveWickets: null,
+  });
+});
+
+test("a player's page has his own matches, with catches, and nobody else's", () => {
+  const caught = { ...bat('B', 5, 5), howOut: 'caught', bowler: 'Z', fielder: 'R. Sharma' };
+  const view = match(
+    total(120, 1, { batting: [bat('Rohit Sharma', 30, 20)] }),
+    total(90, 5, { batting: [caught], bowling: [bowl('Rohit Sharma', 6, 8, 1)] }),
+  );
+  const other = match(total(120, 1, { batting: [bat('Someone Else', 30, 20)] }), total(90, 5, {}));
+  const reds = { name: 'Reds', squad: ['Rohit Sharma', 'New Man'] };
+  expect(playerPage(reds, 'r. sharma', [view, other])).toMatchObject({
+    name: 'Rohit Sharma',
+    batting: { runs: 30, matches: 1 },
+    bowling: { wickets: 1 },
+    fielding: { catches: 1, stumpings: 0, runOuts: 0 },
+    matches: [{ batting: { runs: 30 }, fielding: { catches: 1 } }],
+  });
+  expect(playerPage(reds, 'New Man', [view])).toMatchObject({ batting: null, matches: [] });
+  expect(playerPage(reds, 'Nobody', [view])).toBeNull();
+  expect(playerPage({ name: 'Blues', squad: [] }, 'Rohit Sharma', [view])).toBeNull();
+});
+
+test('nobody is called not out on a card that may have missed his wicket', () => {
+  const card = { batting: [bat('A', 30, 20, false)] };
+  const pageOf = (complete: boolean) =>
+    playerPage({ name: 'Reds', squad: [] }, 'A', [
+      match(total(120, 6, { ...card, complete }), total(90, 5)),
+    ]);
+  expect(pageOf(true)).toMatchObject({
+    batting: { highestNotOut: true },
+    matches: [{ notOut: true }],
+  });
+  expect(pageOf(false)).toMatchObject({
+    batting: { highestNotOut: false },
+    matches: [{ notOut: false }],
   });
 });

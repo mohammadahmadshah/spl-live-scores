@@ -1,6 +1,6 @@
-import type { MatchView } from './match';
-import { playerKey } from './players';
-import { type BowlingEntry, runRate } from './scoring';
+import { type MatchView, summaryOf } from './match';
+import { nameFinder, playerKey } from './players';
+import { type BattingEntry, type BowlingEntry, runRate } from './scoring';
 
 export type BattingStats = {
   player: string;
@@ -103,9 +103,10 @@ export function playerStats(matches: readonly MatchView[]): PlayerStats {
         };
         // A higher score wins, and so does the same score without being out.
         const [highest, runs] = [old.highest, entry.runs];
+        // Without a complete card, nobody knows that he was not out.
+        const notOut = !entry.out && card.complete;
         const known = highest !== null && runs !== null;
-        const better =
-          known && (!old.innings || runs > highest || (runs === highest && !entry.out));
+        const better = known && (!old.innings || runs > highest || (runs === highest && notOut));
         batting.set(key, {
           ...old,
           matches: old.matches + 1,
@@ -114,7 +115,7 @@ export function playerStats(matches: readonly MatchView[]): PlayerStats {
           runs: plus(old.runs, entry.runs),
           balls: plus(old.balls, entry.balls),
           highest: known ? (better ? runs : highest) : null,
-          highestNotOut: known && (better ? !entry.out : old.highestNotOut),
+          highestNotOut: known && (better ? notOut : old.highestNotOut),
           fifties: plus(
             old.fifties,
             counts(entry.runs, (runs) => runs >= 50 && runs < 100),
@@ -178,6 +179,71 @@ export function playerStats(matches: readonly MatchView[]): PlayerStats {
     matches: played.length,
     withCards,
     complete,
+  };
+}
+
+export type Fielding = { catches: number; stumpings: number; runOuts: number };
+export type PlayerMatch = {
+  match: MatchView;
+  batting: BattingEntry | null;
+  /** False as well when the card is not complete, because then nobody can tell. */
+  notOut: boolean;
+  bowling: BowlingEntry | null;
+  fielding: Fielding;
+};
+export type PlayerPage = {
+  name: string;
+  team: string;
+  batting: BattingStats | null;
+  bowling: BowlingStats | null;
+  fielding: Fielding;
+  /** Newest first. */
+  matches: PlayerMatch[];
+};
+
+/** One player's finished matches. Null for a name that is in no squad and on no card. */
+export function playerPage(
+  team: { name: string; squad: string[] },
+  player: string,
+  views: readonly MatchView[],
+): PlayerPage | null {
+  const key = playerKey(player);
+  const isHim = ({ name }: { name?: string }) => name !== undefined && playerKey(name) === key;
+  const played = views.filter((view) => view.result && view.teams.includes(team.name));
+  const matches = played.flatMap((match): PlayerMatch[] => {
+    const cards = (own: boolean) =>
+      match.innings.filter((entry) => (entry.team === team.name) === own).map(({ card }) => card);
+    const batting = cards(true).flatMap((card) => card?.batting.find(isHim) ?? [])[0] ?? null;
+    const bowling = cards(false).flatMap((card) => card?.bowling.find(isHim) ?? [])[0] ?? null;
+    const helped = cards(false)
+      .flatMap((card) => card?.batting ?? [])
+      .filter(({ out, fielder }) => out && isHim({ name: fielder }));
+    const count = (how: string) => helped.filter(({ howOut }) => howOut === how).length;
+    if (!batting && !bowling && helped.length === 0) return [];
+    const fielding = {
+      catches: count('caught'),
+      stumpings: count('stumped'),
+      runOuts: count('run out'),
+    };
+    const notOut = batting?.out === false && cards(true).every((card) => card?.complete);
+    return [{ match, batting, notOut, bowling, fielding }];
+  });
+  const seen = matches.flatMap(({ batting, bowling }) => batting?.name ?? bowling?.name ?? []);
+  if (matches.length === 0 && !team.squad.some((name) => playerKey(name) === key)) return null;
+  const mine = (row: { player: string; team: string }) =>
+    row.team === team.name && playerKey(row.player) === key;
+  const stats = playerStats(played);
+  const sum = (kind: keyof Fielding) =>
+    matches.reduce((total, { fielding }) => total + fielding[kind], 0);
+  return {
+    name: nameFinder([...seen, ...team.squad])(player),
+    team: team.name,
+    batting: stats.batting.find(mine) ?? null,
+    bowling: stats.bowling.find(mine) ?? null,
+    fielding: { catches: sum('catches'), stumpings: sum('stumpings'), runOuts: sum('runOuts') },
+    matches: matches
+      .map((entry) => ({ ...entry, match: summaryOf(entry.match) }))
+      .toSorted((a, b) => (b.match.updatedAt ?? '').localeCompare(a.match.updatedAt ?? '')),
   };
 }
 

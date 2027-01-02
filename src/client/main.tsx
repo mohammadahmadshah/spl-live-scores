@@ -5,6 +5,7 @@ import { createRoot } from 'react-dom/client';
 import { HomePage } from './HomePage';
 import { MatchPage } from './MatchPage';
 import { BackToAdmin, MessagePage } from './Page';
+import { PlayerPage } from './PlayerPage';
 import { StatsPage } from './StatsPage';
 import { TablesPage } from './TablesPage';
 
@@ -34,7 +35,8 @@ function PublicPage() {
   const { pathname } = window.location;
   const match = /^\/match\/([^/]+)\/?$/.exec(pathname)?.[1];
   if (match) return <MatchPage id={match} />;
-  const [, section] = pathname.split('/');
+  const [, section, team, player] = pathname.split('/');
+  if (section === 'player' && team && player) return <PlayerPage team={team} player={player} />;
   if (pathname === '/') return <HomePage />;
   if (section === 'table') return <TablesPage />;
   if (section === 'stats') return <StatsPage />;

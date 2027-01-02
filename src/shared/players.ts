@@ -21,6 +21,21 @@ export function fullName(name: string, players: readonly string[]): string {
   return exact ?? (same.length === 1 ? same[0] : undefined) ?? name;
 }
 
+/** Everything after the first name: "Shadley van Schalkwyk" is "van Schalkwyk". */
+const lastName = (name: string) => name.trim().split(/\s+/).slice(1).join(' ') || name.trim();
+
+/** Last names, for where there is little room. Team mates who share one get an initial. */
+export function shortNames(team: readonly string[]) {
+  const mates = new Map(team.map((name) => [playerKey(name), lastName(name).toUpperCase()]));
+  return (name: string): string => {
+    const last = lastName(name);
+    const shared = [...mates].some(
+      ([key, mate]) => key !== playerKey(name) && mate === last.toUpperCase(),
+    );
+    return shared ? `${name.trim()[0]} ${last}` : last;
+  };
+}
+
 /** Prefers the squad's spelling, which has the full name. */
 export function nameFinder(squad: readonly string[]) {
   const names = new Map(squad.map((name) => [playerKey(name), name]));

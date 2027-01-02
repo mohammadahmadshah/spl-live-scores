@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react';
 import type { InningsView, MatchView } from '../shared/match';
-import { comparisonText, overAt } from '../shared/text';
+import { comparisonText, countText, overAt } from '../shared/text';
 import { teamColour } from './teams';
 
 /** Runs in each over, with the two innings side by side. Hidden when no over is known. */
@@ -45,7 +45,7 @@ export function OverChart({ match }: { match: MatchView }) {
                 {shown
                   .map((innings) => {
                     const over = overAt(innings, number);
-                    return `${innings.team} ${over ? `${over.runs} runs, ${over.wickets} wickets` : 'not known'}`;
+                    return `${innings.team} ${over ? `${countText(over.runs, 'run')}, ${countText(over.wickets, 'wicket')}` : 'not known'}`;
                   })
                   .join('; ')}
               </span>
