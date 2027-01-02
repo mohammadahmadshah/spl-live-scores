@@ -203,6 +203,22 @@
   min-width: 112px;
 }
 
+.card-who div {
+  display: flex;
+  gap: 8px;
+  padding-bottom: 10px;
+}
+
+.card-who label {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+}
+
+.card-entry .card-who input {
+  font-size: 16px;
+}
+
 /* On a phone the name goes above its figures, so it stays in sight. */
 @media (max-width: 620px) {
   .card-entry table,
@@ -223,6 +239,11 @@
   .card-entry tbody tr {
     padding-block: 10px;
     border-top: 1px solid var(--line);
+  }
+
+  .card-entry tbody .card-who {
+    padding-top: 0;
+    border-top: 0;
   }
 
   .card-entry th,

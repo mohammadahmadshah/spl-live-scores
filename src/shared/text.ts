@@ -1,5 +1,5 @@
 import type { InningsView, MatchView } from './match';
-import { type BallEvent, formatOvers, isLegal } from './scoring';
+import { type BallEvent, type BattingEntry, formatOvers, isLegal } from './scoring';
 import { roundName } from './tournament';
 
 /** Wording shared by the pages and the link previews. */
@@ -26,6 +26,27 @@ export function overText(balls: readonly BallEvent[]) {
   const runs = balls.reduce((sum, ball) => sum + ball.runs + (isLegal(ball) ? 0 : 1), 0);
   const wickets = balls.filter((ball) => ball.wicket).length;
   return count(runs, 'run') + (wickets ? `, ${count(wickets, 'wicket')}` : '');
+}
+
+/** How a batter was out, the way a scorecard says it: "c Gully b Yorker". */
+export function dismissalText({ howOut, bowler, fielder }: BattingEntry): string {
+  const by = bowler ? ` b ${bowler}` : '';
+  switch (howOut?.toLowerCase()) {
+    case 'bowled':
+      return by.trim() || 'bowled';
+    case 'caught':
+      if (!fielder) return `caught${by}`;
+      return fielder === bowler ? `c & b ${bowler}` : `c ${fielder}${by}`;
+    case 'stumped':
+      return fielder ? `st ${fielder}${by}` : `stumped${by}`;
+    case 'lbw':
+    case 'hit wicket':
+      return `${howOut}${by}`;
+    case 'run out':
+      return fielder ? `run out (${fielder})` : 'run out';
+    default:
+      return howOut ?? 'out';
+  }
 }
 
 export function ageText(seconds: number): string {

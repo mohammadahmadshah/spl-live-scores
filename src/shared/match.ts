@@ -259,6 +259,7 @@ function inningsView(
     const find = nameFinder(squad);
     return entries.map((entry) => ({ ...entry, name: find(entry.name) }));
   };
+  const fielding = nameFinder(squads.bowling);
   return {
     ...state,
     team,
@@ -266,7 +267,11 @@ function inningsView(
     runRate: runRate(state.runs, state.balls),
     card: {
       ...card,
-      batting: named(card.batting, squads.batting),
+      batting: named(card.batting, squads.batting).map((entry) => ({
+        ...entry,
+        ...(entry.bowler && { bowler: fielding(entry.bowler) }),
+        ...(entry.fielder && { fielder: fielding(entry.fielder) }),
+      })),
       bowling: named(card.bowling, squads.bowling),
     },
   };

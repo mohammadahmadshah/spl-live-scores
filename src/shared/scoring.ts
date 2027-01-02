@@ -22,6 +22,8 @@ export type BallEvent = {
   /** The batter at the other end was out. `out` says who, if that is known. */
   partnerOut?: boolean;
   howOut?: string;
+  /** Who took the catch, made the stumping or ran the batter out. */
+  fielder?: string;
 };
 
 /** A batter's figures as shown on the score bar. */
@@ -64,6 +66,9 @@ export type BattingEntry = {
   sixes: number | null;
   out: boolean;
   howOut?: string;
+  /** Who got the batter out. Left out when not known, and for a run out there is no bowler. */
+  bowler?: string;
+  fielder?: string;
 };
 export type BowlingEntry = {
   name: string;

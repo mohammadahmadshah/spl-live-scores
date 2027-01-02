@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { Fragment, useId, useState } from 'react';
 import type { InningsView } from '../../shared/match';
 import {
   type BattingEntry,
@@ -16,11 +16,30 @@ type Batter = {
   fours: string;
   sixes: string;
   how: string;
+  fielder: string;
+  bowler: string;
 };
 type Bowler = { name: string; overs: string; runs: string; wickets: string };
-const NEW_BATTER: Batter = { name: '', runs: '', balls: '', fours: '', sixes: '', how: 'not out' };
+const NEW_BATTER: Batter = {
+  name: '',
+  runs: '',
+  balls: '',
+  fours: '',
+  sixes: '',
+  how: 'not out',
+  fielder: '',
+  bowler: '',
+};
 const NEW_BOWLER: Bowler = { name: '', overs: '', runs: '', wickets: '' };
 const HOW = ['not out', 'out', 'bowled', 'caught', 'lbw', 'run out', 'stumped', 'hit wicket'];
+/** Who else belongs to a dismissal. */
+const FIELDER_LABELS: Record<string, string> = {
+  caught: 'Caught by',
+  'run out': 'Run out by',
+  stumped: 'Stumped by',
+};
+const HAS_FIELDER = Object.keys(FIELDER_LABELS);
+const HAS_BOWLER = ['bowled', 'caught', 'lbw', 'stumped', 'hit wicket'];
 
 const text = (value: number | null) => (value === null ? '' : String(value));
 const maybe = (value: string) => (value.trim() === '' ? null : Number(value));
@@ -46,6 +65,8 @@ export function CardForm({
       fours: text(entry.fours),
       sixes: text(entry.sixes),
       how: entry.out ? (entry.howOut ?? 'out') : 'not out',
+      fielder: entry.fielder ?? '',
+      bowler: entry.bowler ?? '',
     })),
     NEW_BATTER,
   ]);
@@ -86,6 +107,9 @@ export function CardForm({
             sixes: maybe(row.sixes),
             out: row.how !== 'not out',
             ...(row.how !== 'not out' && row.how !== 'out' && { howOut: row.how }),
+            ...(HAS_FIELDER.includes(row.how) &&
+              row.fielder.trim() && { fielder: row.fielder.trim() }),
+            ...(HAS_BOWLER.includes(row.how) && row.bowler.trim() && { bowler: row.bowler.trim() }),
           }),
         ),
       bowling: bowlers
@@ -126,6 +150,19 @@ export function CardForm({
     </td>
   );
 
+  const who = (label: string, value: string, set: (value: string) => void) => (
+    <label>
+      {label}
+      <input
+        list={`${lists}bowl`}
+        maxLength={40}
+        autoComplete="off"
+        value={value}
+        onChange={(event) => set(event.target.value)}
+      />
+    </label>
+  );
+
   return (
     <Form submit="Save scorecard" onSubmit={save}>
       <datalist id={`${lists}bat`}>
@@ -155,24 +192,40 @@ export function CardForm({
               const set = (change: Partial<Batter>) =>
                 setBatters(edit(batters, i, change, NEW_BATTER));
               return (
-                <tr key={i}>
-                  {nameCell(row.name, 'bat', (name) => set({ name }))}
-                  {cell('Runs', row.runs, (runs) => set({ runs }))}
-                  {cell('Balls', row.balls, (balls) => set({ balls }))}
-                  {cell('Fours', row.fours, (fours) => set({ fours }))}
-                  {cell('Sixes', row.sixes, (sixes) => set({ sixes }))}
-                  <td data-label="Out">
-                    <select
-                      aria-label="How out"
-                      value={row.how}
-                      onChange={(event) => set({ how: event.target.value })}
-                    >
-                      {[...new Set([...HOW, row.how])].map((how) => (
-                        <option key={how}>{how}</option>
-                      ))}
-                    </select>
-                  </td>
-                </tr>
+                <Fragment key={i}>
+                  <tr>
+                    {nameCell(row.name, 'bat', (name) => set({ name }))}
+                    {cell('Runs', row.runs, (runs) => set({ runs }))}
+                    {cell('Balls', row.balls, (balls) => set({ balls }))}
+                    {cell('Fours', row.fours, (fours) => set({ fours }))}
+                    {cell('Sixes', row.sixes, (sixes) => set({ sixes }))}
+                    <td data-label="Out">
+                      <select
+                        aria-label="How out"
+                        value={row.how}
+                        onChange={(event) => set({ how: event.target.value })}
+                      >
+                        {[...new Set([...HOW, row.how])].map((how) => (
+                          <option key={how}>{how}</option>
+                        ))}
+                      </select>
+                    </td>
+                  </tr>
+                  {[...HAS_FIELDER, ...HAS_BOWLER].includes(row.how) && (
+                    <tr className="card-who">
+                      <td colSpan={6}>
+                        <div>
+                          {HAS_FIELDER.includes(row.how) &&
+                            who(FIELDER_LABELS[row.how] ?? 'Fielder', row.fielder, (fielder) =>
+                              set({ fielder }),
+                            )}
+                          {HAS_BOWLER.includes(row.how) &&
+                            who('Bowler', row.bowler, (bowler) => set({ bowler }))}
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
               );
             })}
           </tbody>

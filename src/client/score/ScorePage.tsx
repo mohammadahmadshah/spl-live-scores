@@ -25,7 +25,15 @@ import { ballColour } from '../ball';
 import { Field, Form } from '../form';
 import { MessagePage, SampleNotice } from '../Page';
 import { teamStyle } from '../teams';
-import { NextPlayer, Openers, Players, WicketPad } from './Players';
+import {
+  FIELDER_QUESTIONS,
+  NextPlayer,
+  Openers,
+  Players,
+  QUESTIONS,
+  type Wicket,
+  WicketPad,
+} from './Players';
 import { useScoring, withWaiting } from './useScoring';
 
 const RUNS = [0, 1, 2, 3, 4, 6];
@@ -113,6 +121,8 @@ function Scoring({
   const [extra, setExtra] = useState<Extra | null>(null);
   const [rare, setRare] = useState(false);
   const [wicket, setWicket] = useState(false);
+  /** A wicket that is not saved yet, because the scorer is asked who took the catch. */
+  const [fielding, setFielding] = useState<Wicket | null>(null);
   const [setting, setSetting] = useState(false);
 
   const [first, second] = match.innings;
@@ -233,7 +243,7 @@ function Scoring({
     </button>
   );
 
-  function tap(runs: number, out?: { howOut?: string; partner?: boolean }) {
+  function tap(runs: number, out?: Omit<Wicket, 'runs'> & { fielder?: string }) {
     if (!team) return;
     const event: BallEvent = {
       type: 'ball',
@@ -242,6 +252,7 @@ function Scoring({
       ...(out && {
         wicket: true,
         howOut: out.howOut,
+        fielder: out.fielder,
         ...(out.partner && { partnerOut: true, out: named(crease.partner) }),
       }),
       batter: named(crease.striker),
@@ -252,6 +263,14 @@ function Scoring({
     setExtra(null);
     setRare(false);
     setWicket(false);
+    setFielding(null);
+  }
+
+  /** Asks for the fielder only when the scorer is naming players. */
+  function saveWicket(out: Wicket) {
+    const asks = out.howOut && FIELDER_QUESTIONS[out.howOut] && isNamed(crease);
+    if (asks) setFielding(out);
+    else tap(out.runs, out);
   }
 
   const status = offline
@@ -337,11 +356,33 @@ function Scoring({
           ) : next ? (
             <NextPlayer
               key={`${next.place}-${creases.length}`}
-              {...next}
+              question={QUESTIONS[next.place]}
+              names={next.names}
               typing={squad[next.place === 'bowler' ? 1 : 0].length === 0}
               onName={(name) => answer({ ...crease, [next.place]: name })}
               onSkip={() => answer({ ...crease, skipped: [...(crease.skipped ?? []), next.place] })}
             />
+          ) : fielding?.howOut ? (
+            <NextPlayer
+              key="fielder"
+              question={FIELDER_QUESTIONS[fielding.howOut] ?? ''}
+              // The bowler can take a catch or run someone out, but not make a stumping.
+              names={without(bowlers, fielding.howOut === 'stumped' ? [crease.bowler] : [])}
+              typing={squad[1].length === 0}
+              onName={(fielder) => tap(fielding.runs, { ...fielding, fielder })}
+              onSkip={() => tap(fielding.runs, fielding)}
+            >
+              <button
+                type="button"
+                className="pad-cancel"
+                onClick={() => {
+                  setFielding(null);
+                  setWicket(false);
+                }}
+              >
+                Not a wicket
+              </button>
+            </NextPlayer>
           ) : (
             <>
               <section className="scoring-over" aria-label={`Over ${overNumber(now)}`}>
@@ -363,7 +404,7 @@ function Scoring({
                     key={extra ?? ''}
                     crease={crease}
                     possible={possibleDismissals(extra ?? undefined, freeHit)}
-                    onSave={({ runs, ...out }) => tap(runs, out)}
+                    onSave={saveWicket}
                     onCancel={() => setWicket(false)}
                   />
                 ) : (
@@ -449,6 +490,7 @@ function Scoring({
               type="button"
               disabled={waiting.length > 0 || match.innings.length === 0}
               onClick={() => {
+                setFielding(null);
                 // Before the first ball of the chase, this takes back the last one of the innings
                 // before it.
                 if (isSecond && first && !second) {

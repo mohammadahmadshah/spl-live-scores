@@ -97,6 +97,7 @@ function ball(value: unknown): BallEvent {
     out: name('out'),
     partnerOut: optional(fields.partnerOut, (entry) => flag(entry, 'Other batter out')),
     howOut: name('howOut'),
+    fielder: name('fielder'),
   });
 }
 
@@ -114,6 +115,8 @@ const batting = (value: unknown): BattingEntry => {
     sixes: optional(fields.sixes, (entry) => whole(entry, 'Sixes', 100)) ?? null,
     out: flag(fields.out, 'Out'),
     howOut: optional(fields.howOut, (entry) => text(entry, 'How out', 60)),
+    bowler: optional(fields.bowler, (entry) => text(entry, 'Bowler')),
+    fielder: optional(fields.fielder, (entry) => text(entry, 'Fielder')),
   });
 };
 
